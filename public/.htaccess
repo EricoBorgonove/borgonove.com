@@ -45,6 +45,11 @@ AddType text/css .css
   RewriteCond %{REQUEST_URI} ^/api/
   RewriteRule . - [R=404,END]
 
+  # Known routes: SPA shell with that route's meta tags, written at build time
+  # by scripts/generate-seo.mjs.
+  RewriteCond %{DOCUMENT_ROOT}/_routes/$1.html -f
+  RewriteRule ^(.+?)/?$ /_routes/$1.html [END]
+
   # React Router fallback for clean URLs loaded directly in the browser.
   RewriteRule . /index.html [END]
 </IfModule>

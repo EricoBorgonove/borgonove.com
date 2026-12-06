@@ -31,8 +31,10 @@ for (const file of requiredCopies) {
 const indexPath = path.join(distDir, "index.html");
 const htaccessPath = path.join(distDir, ".htaccess");
 const notFoundPath = path.join(distDir, "404.shtml");
+const sitemapPath = path.join(distDir, "sitemap.xml");
+const robotsPath = path.join(distDir, "robots.txt");
 
-for (const filePath of [indexPath, htaccessPath, notFoundPath]) {
+for (const filePath of [indexPath, htaccessPath, notFoundPath, sitemapPath, robotsPath]) {
   if (!fs.existsSync(filePath)) {
     fail(`required deploy file is missing: ${path.relative(root, filePath)}`);
   }
@@ -46,6 +48,7 @@ const requiredRules = [
   "Header set Cache-Control \"no-cache, no-store, must-revalidate\"",
   "RewriteEngine On",
   "RewriteRule . /index.html [END]",
+  "RewriteRule ^(.+?)/?$ /_routes/$1.html [END]",
 ];
 
 for (const rule of requiredRules) {
