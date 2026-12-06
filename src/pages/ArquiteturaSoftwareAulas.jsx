@@ -1,4 +1,5 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
+import { usePageMeta } from "../seo/useSeo";
 import { PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -49,6 +50,7 @@ export default function ArquiteturaSoftwareAulas() {
   const isEn = i18n.resolvedLanguage?.startsWith("en");
   const article = aulaSlug ? getArquiteturaSoftwareAula(aulaSlug) : arquiteturaSoftwareAulas[0];
   const lessonContent = getArquiteturaSoftwareAulaConteudo(article?.slug);
+  usePageMeta(article && { title: uiText(article.title), description: uiText(article.summary), type: "article" });
 
   if (!article) {
     return <Navigate to="/disciplinas/arquitetura-software" replace />;

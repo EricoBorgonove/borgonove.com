@@ -1,4 +1,5 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
+import { usePageMeta } from "../seo/useSeo";
 import { Button, Input, PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
 import { useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -151,6 +152,7 @@ export default function PostgresqlTopico() {
 
   const { topicSlug } = useParams();
   const topic = findPostgresqlTopic(topicSlug);
+  usePageMeta(topic && { title: uiText(`PostgreSQL: ${topic.title}`), description: uiText(topic.summary) });
   const [query, setQuery] = useState("");
   const normalizedQuery = normalizeText(query.trim());
   const filteredCommands = useMemo(() => {

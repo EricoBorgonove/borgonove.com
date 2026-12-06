@@ -1,4 +1,5 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
+import { usePageMeta } from "../seo/useSeo";
 import { PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -59,6 +60,19 @@ export default function BlogPost() {
         notFound: "Artigo nao encontrado.",
         genericError: "Nao foi possivel carregar o artigo.",
       };
+
+  usePageMeta(
+    post
+      ? {
+          title: pickLocalized(post, "title", isEn),
+          description: pickLocalized(post, "excerpt", isEn),
+          image: post.cover_image_url || undefined,
+          type: "article",
+        }
+      : error
+        ? { title: txt.notFound, noindex: true }
+        : null,
+  );
 
   useEffect(() => {
     let isActive = true;

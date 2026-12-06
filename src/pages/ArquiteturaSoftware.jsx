@@ -1,4 +1,5 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
+import { usePageMeta } from "../seo/useSeo";
 import { PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -47,6 +48,7 @@ export default function ArquiteturaSoftware() {
   const article = temaSlug
     ? getArquiteturaSoftwareArticle(temaSlug)
     : arquiteturaSoftwareArticles[0];
+  usePageMeta(article && { title: uiText(article.title), description: uiText(article.summary), type: "article" });
 
   if (!article) {
     return <Navigate to="/disciplinas/arquitetura-software-techplay" replace />;

@@ -1,4 +1,5 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
+import { usePageMeta } from "../seo/useSeo";
 import { Button, Input, PageTemplate, PageTitle, Panel, Table, TableContainer } from "../components/ui/Patterns";
 import { useMemo, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
@@ -283,6 +284,7 @@ export default function PostgresqlTabelaDetalhe() {
 
   const { tableSlug } = useParams();
   const table = findPostgresqlTable(tableSlug);
+  usePageMeta(table && { title: uiText(`PostgreSQL: ${table.title}`), description: uiText(table.summary) });
   const [query, setQuery] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
 

@@ -1,4 +1,5 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
+import { usePageMeta } from "../seo/useSeo";
 import { Button, Input, PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -646,6 +647,7 @@ export default function PostgresqlExercicioLista() {
   const { listSlug, exerciseSlug } = useParams();
   const list = findPostgresqlExerciseList(listSlug);
   const block = findPostgresqlExerciseBlock(listSlug, exerciseSlug);
+  usePageMeta(list && block && { title: uiText(`${block.title} | Lista ${list.title}`), description: uiText(block.summary) });
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [selectedDiagram, setSelectedDiagram] = useState(null);
   const [answerPassword, setAnswerPassword] = useState("");

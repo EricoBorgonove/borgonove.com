@@ -1,4 +1,5 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
+import { usePageMeta } from "../seo/useSeo";
 import { PageDescription, PageHeader, PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
 import { Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -14,6 +15,8 @@ export default function PythonPandasExercicioPratico() {
   const { i18n } = useTranslation();
   const isEn = i18n.resolvedLanguage?.startsWith("en");
   const exercise = findPandasPracticalExercise(exerciseSlug);
+  const exerciseMeta = exercise && localize(exercise, isEn);
+  usePageMeta(exerciseMeta && { title: `Pandas: ${exerciseMeta.title}`, description: exerciseMeta.description });
 
   if (!exercise) {
     return <Navigate to="/disciplinas/python-pandas/listas-exercicios" replace />;

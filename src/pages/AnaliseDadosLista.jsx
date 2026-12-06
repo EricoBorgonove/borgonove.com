@@ -1,4 +1,5 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
+import { usePageMeta } from "../seo/useSeo";
 import { Input, PageDescription, PageHeader, PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
 import { useMemo, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
@@ -54,6 +55,7 @@ export default function AnaliseDadosLista() {
   const { i18n } = useTranslation();
   const isEn = i18n.resolvedLanguage?.startsWith("en");
   const collection = getAnaliseDadosCollection(listaSlug);
+  usePageMeta(collection && { title: getCollectionTitle(collection, isEn), description: getCollectionDescription(collection, isEn) });
 
   const txt = isEn
     ? {

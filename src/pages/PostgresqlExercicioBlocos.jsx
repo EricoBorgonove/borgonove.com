@@ -1,4 +1,5 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
+import { usePageMeta } from "../seo/useSeo";
 import { PageDescription, PageHeader, PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
 import { Link, Navigate, useParams } from "react-router-dom";
 import BackButton from "../components/BackButton";
@@ -9,6 +10,7 @@ export default function PostgresqlExercicioBlocos() {
 
   const { listSlug } = useParams();
   const list = findPostgresqlExerciseList(listSlug);
+  usePageMeta(list && { title: uiText(`PostgreSQL: Lista ${list.title}`), description: uiText(list.summary) });
   const hideBlockOrder = list?.slug === "loja-temporal";
 
   if (!list) {
