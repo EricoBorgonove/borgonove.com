@@ -3,10 +3,12 @@ import Footer from "../components/Footer";
 import Navbar from "../components/Navbar";
 import { useContentTranslation } from "../hooks/useContentTranslation";
 import { useTranslation } from "react-i18next";
+import { useRouteSeo } from "../seo/useSeo";
 
 export default function MainLayout({ children }) {
   const { ready, state, retry } = useContentTranslation();
   const { t } = useTranslation();
+  useRouteSeo();
   return (
     <div className="app-shell bg-slate-950 text-white overflow-x-hidden glow min-h-screen">
       <Navbar />

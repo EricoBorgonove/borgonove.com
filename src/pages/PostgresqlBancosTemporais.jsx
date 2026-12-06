@@ -323,10 +323,6 @@ export default function PostgresqlBancosTemporais() {
   }, [rangeDate]);
 
   useEffect(() => {
-    document.title = "Bancos de Dados Temporais no PostgreSQL | Borgonove Tech";
-  }, []);
-
-  useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
