@@ -45,6 +45,9 @@ AddType text/css .css
   RewriteCond %{REQUEST_URI} ^/api/
   RewriteRule . - [R=404,END]
 
+  # Blog posts: SPA shell with the post's meta tags (link previews, crawlers).
+  RewriteRule ^blog/([a-z0-9-]+)/?$ /api/blog/page.php?slug=$1 [END,QSA]
+
   # Known routes: SPA shell with that route's meta tags, written at build time
   # by scripts/generate-seo.mjs.
   RewriteCond %{DOCUMENT_ROOT}/_routes/$1.html -f
