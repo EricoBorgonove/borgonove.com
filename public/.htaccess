@@ -15,11 +15,21 @@ AddType text/css .css
   <FilesMatch "\.(js|mjs|css|png|jpe?g|gif|svg|webp|ico|woff2?)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
+
+  # PNGs under /images may be answered with a .webp sibling (see below).
+  <FilesMatch "\.(png|webp)$">
+    Header append Vary Accept
+  </FilesMatch>
 </IfModule>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # Serve the .webp version of a PNG under /images when the browser accepts it.
+  RewriteCond %{HTTP_ACCEPT} image/webp
+  RewriteCond %{DOCUMENT_ROOT}/$1.webp -f
+  RewriteRule ^(images/.+)\.png$ /$1.webp [END,T=image/webp]
 
   RewriteRule ^404\.shtml$ - [END]
   RewriteRule ^index\.html$ - [END]
