@@ -3,8 +3,8 @@ import { Button, Input, PageTemplate, PageTitle, Panel } from "../components/ui/
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import BackButton from "../components/BackButton";
-import logo from "../assets/images/logo.png";
-import logoB9 from "../assets/images/logob9.png";
+import logo from "../assets/images/logo.webp";
+import logoB9 from "../assets/images/logob9.webp";
 
 function formatHoraAtual(timestamp, locale) {
   return new Date(timestamp).toLocaleTimeString(locale, {

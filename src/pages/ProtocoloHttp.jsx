@@ -1033,6 +1033,8 @@ export default function ProtocoloHttp() {
         <img
           src={isEn ? httpCycleImage : httpCyclePtImage}
           alt={uiText(isEn ? "HTTP request and response cycle diagram" : "Diagrama do ciclo de requisição e resposta HTTP")}
+          loading="lazy"
+          decoding="async"
           className="w-full rounded-xl border border-slate-700/80"
         />
       </Panel>
@@ -1214,6 +1216,8 @@ export default function ProtocoloHttp() {
         <img
           src={isEn ? httpStatusImage : httpStatusPtImage}
           alt={uiText(isEn ? "HTTP status code classes visual map" : "Mapa visual das classes de status code HTTP")}
+          loading="lazy"
+          decoding="async"
           className="w-full rounded-xl border border-slate-700/80 mb-5"
         />
         <div className="grid md:grid-cols-5 gap-3 mb-6">

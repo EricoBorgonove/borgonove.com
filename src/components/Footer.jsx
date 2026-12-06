@@ -2,8 +2,8 @@ import { useContentTranslation } from "../hooks/useContentTranslation";
 import { Panel } from "./ui/Patterns";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import logo from "../assets/images/logo.png";
-import logoB9 from "../assets/images/logob9.png";
+import logo from "../assets/images/logo.webp";
+import logoB9 from "../assets/images/logob9.webp";
 
 function IconChevronRight() {
   return (
@@ -145,8 +145,8 @@ export default function Footer() {
       <div className="max-w-6xl mx-auto px-6 py-12 grid gap-10 md:grid-cols-4 justify-items-center md:justify-items-stretch text-center md:text-left">
         <div className="max-w-[220px] mx-auto md:mx-0">
           <div className="flex items-center gap-3 mb-3">
-            <img src={logo} alt={uiText("Borgonove Tech")} className="h-8 w-auto footer-logo-dark" />
-            <img src={logoB9} alt={uiText("Borgonove Tech")} className="h-8 w-auto footer-logo-light" />
+            <img src={logo} alt={uiText("Borgonove Tech")} width="745" height="112" loading="lazy" decoding="async" className="h-8 w-auto footer-logo-dark" />
+            <img src={logoB9} alt={uiText("Borgonove Tech")} width="745" height="112" loading="lazy" decoding="async" className="h-8 w-auto footer-logo-light" />
           </div>
           <p className="text-slate-400 text-sm leading-relaxed text-justify">
             {uiText(t("footer.description"))}

@@ -7,8 +7,8 @@ import algoritmosListas from "../data/algoritmos-listas.json";
 import { getPostgresqlExerciseQuestion, postgresqlExerciseLists } from "../data/postgresqlExercises";
 import { postgresqlTables } from "../data/postgresqlTables";
 import { postgresqlTopics } from "../data/postgresqlTopics";
-import logo from "../assets/images/logo.png";
-import logoB9 from "../assets/images/logob9.png";
+import logo from "../assets/images/logo.webp";
+import logoB9 from "../assets/images/logob9.webp";
 import { useAdminAuth } from "../hooks/useAdminAuth";
 
 const sectionItems = [
@@ -585,6 +585,8 @@ export default function Navbar() {
           <img
             src={theme === "light" ? logoB9 : logo}
             alt={uiText("Borgonove Tech")}
+            width="745"
+            height="112"
             className="h-5 sm:h-6 xl:h-7 w-auto max-w-[140px] sm:max-w-[170px] xl:max-w-[190px] object-contain"
           />
           <span className="sr-only">{uiText("Borgonove.tech")}</span>
