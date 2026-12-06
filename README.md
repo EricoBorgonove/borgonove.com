@@ -99,19 +99,32 @@ O seletor PT/EN também cobre aulas, exercícios e materiais estáticos. O catá
 
 ---
 
-## Deploy automático (GitHub -> cPanel HostGator)
+## Verificação e deploy
 
-O projeto já possui workflow de deploy via GitHub Actions.
+Node 22 em todo lugar (`.nvmrc`, CI e `Dockerfile`).
 
-Arquivos importantes:
-- `.github/workflows/deploy-cpanel-hostgator.yml`
-- `docs/deploy_github_actions_cpanel_ssh_key.txt`
-- `public/.htaccess`
+Antes de enviar:
 
-Resumo do fluxo:
-1. Push na `main`
-2. GitHub Actions faz build
-3. Envia `dist` para `public_html` (ou pasta configurada)
+```bash
+npm run lint && npm test && npm run build && npm run test:browser
+```
+
+### VPS (Dokploy) — deploy principal
+
+O Dokploy constrói o `Dockerfile` a cada push na `main`. O build da imagem roda
+`npm run lint` e `npm test` antes do `vite build`: se algo falhar, a imagem não é
+gerada e o container atual continua no ar. O nginx (`nginx.conf`) serve o SPA e
+os HTML por rota gerados por `scripts/generate-seo.mjs`.
+
+A imagem não tem PHP: `/api` responde 404, então blog, contato e admin não
+funcionam nela enquanto a API não for migrada.
+
+### GitHub Actions
+
+`.github/workflows/ci-deploy.yml`:
+1. `verify` — lint, testes unitários, build e testes Playwright (push e pull request)
+2. `deploy` — só depois do `verify` passar, envia `dist` para o cPanel HostGator
+   (com PHP) via SSH. Veja `docs/deploy_github_actions_cpanel_ssh_key.txt` (local, não versionado).
 
 ---
 
