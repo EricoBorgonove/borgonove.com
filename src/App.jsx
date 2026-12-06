@@ -3,86 +3,95 @@ import { lazy, Suspense } from "react";
 import RequireAdmin from "./components/RequireAdmin";
 import ScrollToTop from "./components/ScrollToTop";
 import MainLayout from "./layout/MainLayout";
-import LaboratorioUi from "./pages/LaboratorioUi";
-import AdminArea from "./pages/AdminArea";
-import AdminBlog from "./pages/AdminBlog";
-import AdminLogin from "./pages/AdminLogin";
-import AdminTechPlayDisciplina from "./pages/AdminTechPlayDisciplina";
-import AdminTechPlayDisciplinas from "./pages/AdminTechPlayDisciplinas";
-import Afd from "./pages/Afd";
-import Algoritmos from "./pages/Algoritmos";
-import AlgoritmosLinguagemNatural from "./pages/AlgoritmosLinguagemNatural";
-import AnaliseDados from "./pages/AnaliseDados";
-import AnaliseDadosLista from "./pages/AnaliseDadosLista";
-import ArquiteturaSoftware from "./pages/ArquiteturaSoftware";
-import ArquiteturaSoftwareAulas from "./pages/ArquiteturaSoftwareAulas";
-import AvisoPrivacidade from "./pages/AvisoPrivacidade";
-import BuscaCep from "./pages/BuscaCep";
-import Blog from "./pages/Blog";
-import BlogPost from "./pages/BlogPost";
-import CalculadoraJuros from "./pages/CalculadoraJuros";
-import ComparadorTextos from "./pages/ComparadorTextos";
-import Contato from "./pages/Contato";
-import ConversorDataHora from "./pages/ConversorDataHora";
-import Disciplinas from "./pages/Disciplinas";
-import Docker from "./pages/Docker";
-import Esbmc from "./pages/Esbmc";
-import EsbmcInstalacao from "./pages/EsbmcInstalacao";
-import EsbmcTabelasComandos from "./pages/EsbmcTabelasComandos";
-import GitGithub from "./pages/GitGithub";
-import GeradorQrCode from "./pages/GeradorQrCode";
-import GeradorSenhas from "./pages/GeradorSenhas";
 import Home from "./pages/Home";
-import Imc from "./pages/Imc";
-import MockSqlJson from "./pages/MockSqlJson";
-import ModelagemDados from "./pages/ModelagemDados";
-import NotFound from "./pages/NotFound";
-import Pomodoro from "./pages/Pomodoro";
-import Postgresql from "./pages/Postgresql";
-import PostgresqlBancosTemporais from "./pages/PostgresqlBancosTemporais";
-import PostgresqlExercicioBlocos from "./pages/PostgresqlExercicioBlocos";
-import PostgresqlExercicioLista from "./pages/PostgresqlExercicioLista";
-import PostgresqlExercicios from "./pages/PostgresqlExercicios";
-import PostgresqlTabelaDetalhe from "./pages/PostgresqlTabelaDetalhe";
-import PostgresqlTabelas from "./pages/PostgresqlTabelas";
-import PostgresqlTopico from "./pages/PostgresqlTopico";
-import Python from "./pages/Python";
-import PythonEstacionamento from "./pages/PythonEstacionamento";
-import PythonMatplotlib from "./pages/PythonMatplotlib";
-import PythonPandasCsvExcel from "./pages/PythonPandasCsvExcel";
-import PythonPandasExercicioPratico from "./pages/PythonPandasExercicioPratico";
-import PythonPandasExerciciosBase from "./pages/PythonPandasExerciciosBase";
-import PythonPandasExercicios from "./pages/PythonPandasExercicios";
-import PythonPandasExerciciosLinks from "./pages/PythonPandasExerciciosLinks";
-import PythonPandasProva from "./pages/PythonPandasProva";
-import PythonPandas from "./pages/PythonPandas";
-import PythonPandasTabelas from "./pages/PythonPandasTabelas";
-import PythonSeaborn from "./pages/PythonSeaborn";
-import Roadmaps from "./pages/Roadmaps";
-import RoadmapCiberseguranca from "./pages/RoadmapCiberseguranca";
-import RoadmapGitGithub from "./pages/RoadmapGitGithub";
-import RoadmapJavaScript from "./pages/RoadmapJavaScript";
-import RoadmapLogicaProgramacao from "./pages/RoadmapLogicaProgramacao";
-import RoadmapPhp from "./pages/RoadmapPhp";
-import RoadmapPythonPandas from "./pages/RoadmapPythonPandas";
-import ProtocoloHttp from "./pages/ProtocoloHttp";
-import SorteioInstagram from "./pages/SorteioInstagram";
-import SorteioNumeros from "./pages/SorteioNumeros";
-import SorteioTimes from "./pages/SorteioTimes";
-import TestadorRegex from "./pages/TestadorRegex";
-import TailwindCss from "./pages/TailwindCss";
-import TailwindCssTabelas from "./pages/TailwindCssTabelas";
-import TimerProva from "./pages/TimerProva";
-import Utilidades from "./pages/Utilidades";
-import ValidadorCpfCnpj from "./pages/ValidadorCpfCnpj";
 
+const LaboratorioUi = lazy(() => import("./pages/LaboratorioUi"));
+const AdminArea = lazy(() => import("./pages/AdminArea"));
+const AdminBlog = lazy(() => import("./pages/AdminBlog"));
+const AdminLogin = lazy(() => import("./pages/AdminLogin"));
+const AdminTechPlayDisciplina = lazy(() => import("./pages/AdminTechPlayDisciplina"));
+const AdminTechPlayDisciplinas = lazy(() => import("./pages/AdminTechPlayDisciplinas"));
+const Afd = lazy(() => import("./pages/Afd"));
+const Algoritmos = lazy(() => import("./pages/Algoritmos"));
+const AlgoritmosLinguagemNatural = lazy(() => import("./pages/AlgoritmosLinguagemNatural"));
+const AnaliseDados = lazy(() => import("./pages/AnaliseDados"));
+const AnaliseDadosLista = lazy(() => import("./pages/AnaliseDadosLista"));
+const ArquiteturaSoftware = lazy(() => import("./pages/ArquiteturaSoftware"));
+const ArquiteturaSoftwareAulas = lazy(() => import("./pages/ArquiteturaSoftwareAulas"));
+const AvisoPrivacidade = lazy(() => import("./pages/AvisoPrivacidade"));
+const BuscaCep = lazy(() => import("./pages/BuscaCep"));
+const Blog = lazy(() => import("./pages/Blog"));
+const BlogPost = lazy(() => import("./pages/BlogPost"));
+const CalculadoraJuros = lazy(() => import("./pages/CalculadoraJuros"));
+const ComparadorTextos = lazy(() => import("./pages/ComparadorTextos"));
+const Contato = lazy(() => import("./pages/Contato"));
+const ConversorDataHora = lazy(() => import("./pages/ConversorDataHora"));
+const Disciplinas = lazy(() => import("./pages/Disciplinas"));
+const Docker = lazy(() => import("./pages/Docker"));
+const Esbmc = lazy(() => import("./pages/Esbmc"));
+const EsbmcInstalacao = lazy(() => import("./pages/EsbmcInstalacao"));
+const EsbmcTabelasComandos = lazy(() => import("./pages/EsbmcTabelasComandos"));
+const GitGithub = lazy(() => import("./pages/GitGithub"));
+const GeradorQrCode = lazy(() => import("./pages/GeradorQrCode"));
+const GeradorSenhas = lazy(() => import("./pages/GeradorSenhas"));
+const Imc = lazy(() => import("./pages/Imc"));
+const MockSqlJson = lazy(() => import("./pages/MockSqlJson"));
+const ModelagemDados = lazy(() => import("./pages/ModelagemDados"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const Pomodoro = lazy(() => import("./pages/Pomodoro"));
+const Postgresql = lazy(() => import("./pages/Postgresql"));
+const PostgresqlBancosTemporais = lazy(() => import("./pages/PostgresqlBancosTemporais"));
+const PostgresqlExercicioBlocos = lazy(() => import("./pages/PostgresqlExercicioBlocos"));
+const PostgresqlExercicioLista = lazy(() => import("./pages/PostgresqlExercicioLista"));
+const PostgresqlExercicios = lazy(() => import("./pages/PostgresqlExercicios"));
+const PostgresqlTabelaDetalhe = lazy(() => import("./pages/PostgresqlTabelaDetalhe"));
+const PostgresqlTabelas = lazy(() => import("./pages/PostgresqlTabelas"));
+const PostgresqlTopico = lazy(() => import("./pages/PostgresqlTopico"));
+const Python = lazy(() => import("./pages/Python"));
+const PythonEstacionamento = lazy(() => import("./pages/PythonEstacionamento"));
+const PythonMatplotlib = lazy(() => import("./pages/PythonMatplotlib"));
+const PythonPandasCsvExcel = lazy(() => import("./pages/PythonPandasCsvExcel"));
+const PythonPandasExercicioPratico = lazy(() => import("./pages/PythonPandasExercicioPratico"));
+const PythonPandasExerciciosBase = lazy(() => import("./pages/PythonPandasExerciciosBase"));
+const PythonPandasExercicios = lazy(() => import("./pages/PythonPandasExercicios"));
+const PythonPandasExerciciosLinks = lazy(() => import("./pages/PythonPandasExerciciosLinks"));
+const PythonPandasProva = lazy(() => import("./pages/PythonPandasProva"));
+const PythonPandas = lazy(() => import("./pages/PythonPandas"));
+const PythonPandasTabelas = lazy(() => import("./pages/PythonPandasTabelas"));
+const PythonSeaborn = lazy(() => import("./pages/PythonSeaborn"));
+const Roadmaps = lazy(() => import("./pages/Roadmaps"));
+const RoadmapCiberseguranca = lazy(() => import("./pages/RoadmapCiberseguranca"));
+const RoadmapGitGithub = lazy(() => import("./pages/RoadmapGitGithub"));
+const RoadmapJavaScript = lazy(() => import("./pages/RoadmapJavaScript"));
+const RoadmapLogicaProgramacao = lazy(() => import("./pages/RoadmapLogicaProgramacao"));
+const RoadmapPhp = lazy(() => import("./pages/RoadmapPhp"));
+const RoadmapPythonPandas = lazy(() => import("./pages/RoadmapPythonPandas"));
+const ProtocoloHttp = lazy(() => import("./pages/ProtocoloHttp"));
+const SorteioInstagram = lazy(() => import("./pages/SorteioInstagram"));
+const SorteioNumeros = lazy(() => import("./pages/SorteioNumeros"));
+const SorteioTimes = lazy(() => import("./pages/SorteioTimes"));
+const TestadorRegex = lazy(() => import("./pages/TestadorRegex"));
+const TailwindCss = lazy(() => import("./pages/TailwindCss"));
+const TailwindCssTabelas = lazy(() => import("./pages/TailwindCssTabelas"));
+const TimerProva = lazy(() => import("./pages/TimerProva"));
+const Utilidades = lazy(() => import("./pages/Utilidades"));
+const ValidadorCpfCnpj = lazy(() => import("./pages/ValidadorCpfCnpj"));
 const ProgramacaoDiscursiva = lazy(() => import("./pages/ProgramacaoDiscursiva"));
+
+function RouteFallback() {
+  return (
+    <div className="mx-auto max-w-5xl px-6 py-24" role="status">
+      <p className="text-slate-400">Carregando… / Loading…</p>
+    </div>
+  );
+}
 
 export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
       <MainLayout>
+        <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/laboratorio-ui" element={<LaboratorioUi />} />
@@ -150,7 +159,7 @@ export default function App() {
           <Route path="/disciplinas/afd" element={<Afd />} />
           <Route path="/disciplinas/algoritmos" element={<Algoritmos />} />
           <Route path="/disciplinas/algoritmos/linguagem-natural" element={<AlgoritmosLinguagemNatural />} />
-          <Route path="/disciplinas/algoritmos/programacao-discursiva" element={<Suspense fallback={<p role="status">Carregando… / Loading…</p>}><ProgramacaoDiscursiva /></Suspense>} />
+          <Route path="/disciplinas/algoritmos/programacao-discursiva" element={<ProgramacaoDiscursiva />} />
           <Route path="/disciplinas/analise-dados" element={<AnaliseDados />} />
           <Route path="/disciplinas/analise-dados/:listaSlug" element={<AnaliseDadosLista />} />
           <Route path="/disciplinas/arquitetura-software" element={<ArquiteturaSoftwareAulas />} />
@@ -191,6 +200,7 @@ export default function App() {
           <Route path="/contato/*" element={<Contato />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </MainLayout>
     </BrowserRouter>
   );
