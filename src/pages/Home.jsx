@@ -2,8 +2,8 @@ import { useContentTranslation } from "../hooks/useContentTranslation";
 import { PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import sobreBg from "../assets/images/innovalabs-software-developer-6521720.jpg";
-import projetosBg from "../assets/images/vecteezy_digital-transformation-technology-strategy-iot-internet-of_12520352.jpg";
+import sobreBg from "../assets/images/innovalabs-software-developer-6521720.webp";
+import projetosBg from "../assets/images/vecteezy_digital-transformation-technology-strategy-iot-internet-of_12520352.webp";
 
 const diferenciais = [
   {
