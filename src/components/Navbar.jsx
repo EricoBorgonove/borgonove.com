@@ -3,10 +3,6 @@ import { Button, Input, Panel, Select } from "./ui/Patterns";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import algoritmosListas from "../data/algoritmos-listas.json";
-import { getPostgresqlExerciseQuestion, postgresqlExerciseLists } from "../data/postgresqlExercises";
-import { postgresqlTables } from "../data/postgresqlTables";
-import { postgresqlTopics } from "../data/postgresqlTopics";
 import logo from "../assets/images/logo.webp";
 import logoB9 from "../assets/images/logob9.webp";
 import { useAdminAuth } from "../hooks/useAdminAuth";
@@ -26,6 +22,32 @@ function slugify(value) {
   return normalizeText(value)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+let searchDataPromise;
+
+// Search-only data is large, so it is fetched the first time the search opens.
+function loadSearchData() {
+  if (!searchDataPromise) {
+    searchDataPromise = Promise.all([
+      import("../data/algoritmos-listas.json"),
+      import("../data/postgresqlExercises"),
+      import("../data/postgresqlTables"),
+      import("../data/postgresqlTopics"),
+    ])
+      .then(([algoritmos, exercises, tables, topics]) => ({
+        algoritmosListas: algoritmos.default,
+        getPostgresqlExerciseQuestion: exercises.getPostgresqlExerciseQuestion,
+        postgresqlExerciseLists: exercises.postgresqlExerciseLists,
+        postgresqlTables: tables.postgresqlTables,
+        postgresqlTopics: topics.postgresqlTopics,
+      }))
+      .catch((error) => {
+        searchDataPromise = undefined;
+        throw error;
+      });
+  }
+  return searchDataPromise;
 }
 
 function getInitialTheme() {
@@ -113,6 +135,7 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [searchData, setSearchData] = useState(null);
   const [theme, setTheme] = useState(getInitialTheme);
   const searchContainerRef = useRef(null);
   const mobileSearchContainerRef = useRef(null);
@@ -122,6 +145,21 @@ export default function Navbar() {
   const currentLanguage =
     (i18n.resolvedLanguage || i18n.language || "pt").startsWith("en") ? "en" : "pt";
   const isEn = currentLanguage === "en";
+
+  useEffect(() => {
+    if (!searchOpen || searchData) {
+      return undefined;
+    }
+    let active = true;
+    loadSearchData()
+      .then((data) => {
+        if (active) setSearchData(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [searchOpen, searchData]);
 
   const searchItems = useMemo(() => {
     const pageLabel = isEn ? "Page" : "Página";
@@ -426,6 +464,18 @@ export default function Navbar() {
       },
     ];
 
+    if (!searchData) {
+      return baseSearchItems;
+    }
+
+    const {
+      algoritmosListas,
+      getPostgresqlExerciseQuestion,
+      postgresqlExerciseLists,
+      postgresqlTables,
+      postgresqlTopics,
+    } = searchData;
+
     const listaItems = algoritmosListas.map((lista) => ({
       title: isEn ? lista.titulo_en || lista.titulo : lista.titulo,
       subtitle: `${t("navbar.subjects")} • ${isEn ? lista.tipo_en || lista.tipo : lista.tipo}`,
@@ -471,7 +521,7 @@ export default function Navbar() {
       ...postgresqlExerciseListItems,
       ...postgresqlExerciseItems,
     ];
-  }, [isEn, t]);
+  }, [isEn, t, searchData]);
 
   const searchResults = useMemo(() => {
     const normalizedQuery = normalizeText(query.trim());
