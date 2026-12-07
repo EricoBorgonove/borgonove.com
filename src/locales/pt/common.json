@@ -118,22 +118,57 @@
   },
   "contactForm": {
     "name": "Nome",
-    "email": "Email",
+    "email": "E-mail",
+    "subject": "Assunto",
+    "subjectPlaceholder": "Selecione um assunto",
+    "subjects": {
+      "aulas-materiais": "Aulas e materiais",
+      "projeto-orcamento": "Projeto ou orçamento",
+      "parceria": "Parceria",
+      "duvida-aluno": "Dúvida de aluno",
+      "outro": "Outro"
+    },
+    "whatsapp": "WhatsApp",
+    "whatsappHint": "Com DDD. Ex.: (11) 91234-5678.",
+    "company": "Empresa ou instituição",
     "message": "Mensagem",
+    "optional": "opcional",
+    "requiredMark": "obrigatório",
+    "messageCounter": "{{count}} de {{max}} caracteres",
+    "consentBefore": "Concordo com o uso dos meus dados para responder a este contato, conforme o",
+    "consentLink": "Aviso de Privacidade",
     "placeholderName": "Seu nome",
     "placeholderEmail": "seu@email.com",
+    "placeholderWhatsapp": "(11) 91234-5678",
+    "placeholderCompany": "Onde você trabalha ou estuda",
     "placeholderMessage": "Conte um pouco sobre o que precisa",
     "submit": "Enviar mensagem",
     "sending": "Enviando...",
-    "success": "Mensagem enviada com sucesso.",
-    "errorDefault": "Erro ao enviar.",
+    "success": "Mensagem enviada com sucesso. Responderei em breve.",
+    "fixErrors": "Revise os campos destacados.",
+    "fieldErrors": {
+      "required": "Campo obrigatório.",
+      "invalidEmail": "Informe um e-mail válido, como nome@exemplo.com.",
+      "invalidSubject": "Escolha um assunto da lista.",
+      "invalidWhatsapp": "Informe o número com DDD (10 a 13 dígitos) ou deixe em branco.",
+      "longMessage": "A mensagem pode ter no máximo 2000 caracteres.",
+      "longName": "O nome pode ter no máximo 120 caracteres.",
+      "longCompany": "Empresa ou instituição pode ter no máximo 100 caracteres.",
+      "consent": "Marque esta opção para podermos responder."
+    },
     "errorMap": {
       "required": "Preencha todos os campos obrigatórios.",
       "invalidEmail": "Informe um e-mail válido.",
       "longMessage": "A mensagem deve ter no máximo 2000 caracteres.",
-      "smtpConfig": "Configuração de e-mail incompleta no servidor.",
-      "sendFail": "Não foi possível enviar o e-mail no momento.",
-      "challenge": "Seu navegador bloqueou a validação de segurança. Ative cookies e tente novamente.",
+      "invalidSubject": "Escolha um assunto da lista.",
+      "invalidWhatsapp": "Confira o número de WhatsApp.",
+      "consent": "É preciso concordar com o uso dos dados para enviar.",
+      "invalidField": "Algum campo está em formato inválido. Revise e tente novamente.",
+      "captcha": "Não foi possível confirmar que você não é um robô. Recarregue a página e tente novamente.",
+      "tooMany": "Muitas mensagens em pouco tempo. Aguarde alguns minutos e tente novamente.",
+      "origin": "Envio bloqueado por segurança. Abra o formulário pelo site e tente novamente.",
+      "sendFail": "Não foi possível enviar a mensagem agora. Tente novamente mais tarde.",
+      "network": "Sem conexão com o servidor. Verifique sua internet e tente novamente.",
       "fallback": "Falha no envio. Tente novamente."
     }
   },
@@ -444,7 +479,11 @@
       "Aulas Particulares"
     ],
     "services": "Serviços",
-    "serviceItems": ["Sites e landing pages", "Sistemas sob medida", "Consultoria técnica"],
+    "serviceItems": [
+      "Sites e landing pages",
+      "Sistemas sob medida",
+      "Consultoria técnica"
+    ],
     "support": "Atendimento:",
     "supportHours": "Seg–Sex, 09h às 18h"
   }
