@@ -137,6 +137,7 @@ const enLocale = JSON.parse(fs.readFileSync(path.join(root, "src/locales/en/comm
 const staticPages = seo.createRouteMeta(ptLocale, enLocale);
 const pages = { ...staticPages, ...dynamicPages(modules) };
 const paths = seo.listIndexablePaths(pages).sort();
+const sitemapPaths = seo.listSitemapPaths(pages).sort();
 
 fs.rmSync(routesDir, { recursive: true, force: true });
 let written = 0;
@@ -154,7 +155,7 @@ for (const pagePath of paths) {
 const sitemap = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  ...paths.map((pagePath) => `  <url><loc>${escapeXml(seo.absoluteUrl(pagePath))}</loc></url>`),
+  ...sitemapPaths.map((pagePath) => `  <url><loc>${escapeXml(seo.absoluteUrl(pagePath))}</loc></url>`),
   "</urlset>",
   "",
 ].join("\n");
@@ -171,4 +172,4 @@ const robots = [
 ].join("\n");
 fs.writeFileSync(path.join(distDir, "robots.txt"), robots);
 
-console.log(`[seo] ${written} route heads, sitemap.xml (${paths.length} URLs) and robots.txt written.`);
+console.log(`[seo] ${written} route heads, sitemap.xml (${sitemapPaths.length} URLs) and robots.txt written.`);
