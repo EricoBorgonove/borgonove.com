@@ -52,6 +52,8 @@ test("exemplos SQL permanecem idênticos e a busca usa as descrições no idioma
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/disciplinas/postgresql/material-apoio/tipos-de-dados");
+  // Routes are lazy-loaded: wait for the page before reading its content.
+  await expect(page.locator("main code").first()).toBeVisible();
   const original = await page.locator("main code").allTextContents();
   await page.locator("select[aria-label]").first().selectOption("en");
   await expect(page.locator('main[aria-busy="false"]')).toBeVisible({ timeout: 15000 });
