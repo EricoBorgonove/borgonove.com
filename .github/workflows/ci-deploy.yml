@@ -96,9 +96,6 @@ jobs:
             PRESERVE_DIR="$TARGET_DIR/.deploy-preserve"
             rm -rf "$PRESERVE_DIR"
             mkdir -p "$PRESERVE_DIR"
-            if [ -f "$TARGET_DIR/api/contact-config.php" ]; then
-              cp "$TARGET_DIR/api/contact-config.php" "$PRESERVE_DIR/contact-config.php"
-            fi
             if [ -f "$TARGET_DIR/api/db-config.php" ]; then
               cp "$TARGET_DIR/api/db-config.php" "$PRESERVE_DIR/db-config.php"
             fi
@@ -131,10 +128,6 @@ jobs:
           script_stop: true
           envs: TARGET_DIR
           script: |
-            if [ -f "$TARGET_DIR/.deploy-preserve/contact-config.php" ]; then
-              mkdir -p "$TARGET_DIR/api"
-              cp "$TARGET_DIR/.deploy-preserve/contact-config.php" "$TARGET_DIR/api/contact-config.php"
-            fi
             if [ -f "$TARGET_DIR/.deploy-preserve/db-config.php" ]; then
               mkdir -p "$TARGET_DIR/api"
               cp "$TARGET_DIR/.deploy-preserve/db-config.php" "$TARGET_DIR/api/db-config.php"
