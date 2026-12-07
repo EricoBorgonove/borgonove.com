@@ -9,6 +9,8 @@ lerna-debug.log*
 
 .env*
 !.env.example
+# Public build settings (Turnstile site key), versioned on purpose.
+!.env.production
 node_modules
 playwright-report
 test-results

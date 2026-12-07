@@ -13,6 +13,8 @@ test-results
 .env
 .env.*
 !.env.example
+# Public build settings read by `npm run build`.
+!.env.production
 *.log
 public/api/contact-config.php
 public/api/db-config.php

@@ -4,10 +4,11 @@
 # image is not built and the running container stays up.
 # Stage 2 is a small Node image that serves dist/ and the /api/contact endpoint.
 #
-# VITE_TURNSTILE_SITE_KEY is read by Vite at build time, so it must be a build
-# argument. In Dokploy: Application -> Environment -> "Build-time Arguments"
-# (Build Args), add VITE_TURNSTILE_SITE_KEY=<site key>. The runtime variables
-# (SMTP_*, MAIL_*, TURNSTILE_SECRET) go in "Environment Settings".
+# VITE_TURNSTILE_SITE_KEY (public) comes from .env.production, copied by
+# "COPY . .". The build arg of the same name is an optional override; when it
+# is empty or missing, .env.production wins. The build fails if dist/ does not
+# contain the key (scripts/check-turnstile-key.mjs). The runtime variables
+# (SMTP_*, MAIL_*, TURNSTILE_SECRET) go in Dokploy's "Environment Settings".
 #
 # The Pandas datasets (public/datasets, ~155 MB) are not in the image: they are
 # served from DATASETS_DIR, a volume mounted by Dokploy at /app/datasets
@@ -18,11 +19,13 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-ARG VITE_TURNSTILE_SITE_KEY=""
-ENV VITE_TURNSTILE_SITE_KEY=$VITE_TURNSTILE_SITE_KEY
 RUN npm run lint && npm test
+# Optional override. No ENV here: an empty variable would take precedence over
+# .env.production in Vite and build the site without the key.
+ARG VITE_TURNSTILE_SITE_KEY=""
 # The PHP API and Apache files are not used by this image.
-RUN npm run build && rm -rf dist/api dist/.htaccess dist/404.shtml
+RUN if [ -z "$VITE_TURNSTILE_SITE_KEY" ]; then unset VITE_TURNSTILE_SITE_KEY; fi \
+    && npm run build && rm -rf dist/api dist/.htaccess dist/404.shtml
 
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
