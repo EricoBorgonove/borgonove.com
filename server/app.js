@@ -37,6 +37,8 @@ function safeError(error) {
  */
 export async function buildApp({
   distDir,
+  // Optional folder served at /datasets (a Dokploy volume in production).
+  datasetsDir,
   mailer,
   verifyCaptcha,
   turnstileSecret = "",
@@ -117,6 +119,24 @@ export async function buildApp({
     }
     return reply.code(status).send(status >= 500 ? "Erro interno" : error.message);
   });
+
+  if (datasetsDir) {
+    if (fs.existsSync(datasetsDir)) {
+      await app.register(fastifyStatic, {
+        root: datasetsDir,
+        prefix: "/datasets/",
+        decorateReply: false,
+        dotfiles: "deny",
+        index: false,
+        cacheControl: false,
+        setHeaders(reply) {
+          reply.header("Cache-Control", ONE_DAY);
+        },
+      });
+    } else {
+      app.log.warn({ datasetsDir }, "DATASETS_DIR não existe: /datasets vai responder 404.");
+    }
+  }
 
   const indexPath = distDir ? path.join(distDir, "index.html") : null;
   const hasDist = Boolean(indexPath && fs.existsSync(indexPath));

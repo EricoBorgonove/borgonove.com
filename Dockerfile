@@ -8,6 +8,10 @@
 # argument. In Dokploy: Application -> Environment -> "Build-time Arguments"
 # (Build Args), add VITE_TURNSTILE_SITE_KEY=<site key>. The runtime variables
 # (SMTP_*, MAIL_*, TURNSTILE_SECRET) go in "Environment Settings".
+#
+# The Pandas datasets (public/datasets, ~155 MB) are not in the image: they are
+# served from DATASETS_DIR, a volume mounted by Dokploy at /app/datasets
+# (Advanced -> Volumes). See README.
 
 FROM node:22-alpine AS build
 WORKDIR /app
@@ -22,7 +26,8 @@ RUN npm run build && rm -rf dist/api dist/.htaccess dist/404.shtml
 
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
-    PORT=3000
+    PORT=3000 \
+    DATASETS_DIR=/app/datasets
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force

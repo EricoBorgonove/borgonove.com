@@ -446,6 +446,28 @@ describe("arquivos estáticos e SPA", () => {
   fs.writeFileSync(path.join(distDir, ".htaccess"), "deny");
   after(() => fs.rmSync(distDir, { recursive: true, force: true }));
 
+  test("datasets vêm da pasta configurada (volume)", async () => {
+    const datasetsDir = fs.mkdtempSync(path.join(os.tmpdir(), "borgonove-datasets-"));
+    fs.mkdirSync(path.join(datasetsDir, "python-pandas"));
+    fs.writeFileSync(path.join(datasetsDir, "python-pandas", "vendas.csv"), "id,valor\n1,10\n");
+    try {
+      const app = await buildApp({ distDir, datasetsDir, mailer: {}, mail: MAIL, verifyCaptcha: async () => ({ ok: true }), logger: false });
+      const csv = await app.inject({ method: "GET", url: "/datasets/python-pandas/vendas.csv" });
+      assert.equal(csv.statusCode, 200);
+      assert.equal(csv.body, "id,valor\n1,10\n");
+      assert.match(csv.headers["content-type"], /text\/csv/);
+      assert.equal(csv.headers["cache-control"], "public, max-age=86400");
+      assert.equal((await app.inject({ method: "GET", url: "/datasets/python-pandas/nao-existe.csv" })).statusCode, 404);
+      for (const url of ["/datasets/%2e%2e/%2e%2e/package.json", "/datasets/..%2f..%2fpackage.json"]) {
+        const response = await app.inject({ method: "GET", url });
+        assert.notEqual(response.statusCode, 200, url);
+        assert.doesNotMatch(response.body, /"name"/, url);
+      }
+    } finally {
+      fs.rmSync(datasetsDir, { recursive: true, force: true });
+    }
+  });
+
   test("serve o SPA, as rotas com head próprio e o cache certo", async () => {
     const app = await buildApp({ distDir, mailer: {}, mail: MAIL, verifyCaptcha: async () => ({ ok: true }), logger: false });
     const get = (url) => app.inject({ method: "GET", url });

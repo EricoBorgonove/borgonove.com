@@ -43,5 +43,6 @@ export function readConfig(env = process.env) {
       to: env.MAIL_TO || "contato@borgonove.com",
     },
     turnstileSecret: env.TURNSTILE_SECRET || "",
+    datasetsDir: env.DATASETS_DIR || "",
   };
 }

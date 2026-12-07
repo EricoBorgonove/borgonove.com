@@ -6,6 +6,8 @@ dist
 .vscode
 .idea
 docs
+# Served from a Dokploy volume (DATASETS_DIR), not baked into the image.
+public/datasets
 playwright-report
 test-results
 .env

@@ -25,6 +25,7 @@ const transport = nodemailer.createTransport({
 
 const app = await buildApp({
   distDir,
+  datasetsDir: config.datasetsDir || undefined,
   production: config.production,
   allowedOrigins: config.allowedOrigins,
   trustProxy: config.trustProxy,
