@@ -5,26 +5,26 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:server": "node --watch server/index.js",
     "dev:api": "php -S 127.0.0.1:8080 -t public",
     "build": "vite build && node scripts/generate-seo.mjs && node scripts/ensure-cpanel-dist.mjs",
     "lint": "eslint .",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "playwright test",
     "preview": "vite preview",
-    "i18n:seed-en": "node scripts/add-en-fields.mjs"
+    "i18n:seed-en": "node scripts/add-en-fields.mjs",
+    "start": "node server/index.js"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.1",
-    "i18next": "^25.8.11",
-    "i18next-browser-languagedetector": "^8.2.1",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "react-i18next": "^16.5.4",
-    "react-router-dom": "^7.13.0"
+    "@fastify/compress": "^9.3.1",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.8",
+    "nodemailer": "^10.6.4"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@eslint/js": "^9.39.1",
+    "@fontsource/inter": "^5.3.1",
     "@playwright/test": "^1.65.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
@@ -34,7 +34,13 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "i18next": "^25.10.10",
+    "i18next-browser-languagedetector": "^8.3.1",
     "postcss": "^8.5.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^16.6.6",
+    "react-router-dom": "^7.18.7",
     "tailwindcss": "^3.4.17",
     "vite": "^7.3.1"
   }

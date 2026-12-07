@@ -2,6 +2,8 @@
 // scripts/generate-seo.mjs (static HTML per route, sitemap.xml, robots.txt).
 // Keep this file free of JSX and browser APIs so Node can import it.
 
+import { BLOG_ENABLED } from "../config/features.js";
+
 export const SITE_URL = "https://borgonove.tech";
 export const SITE_NAME = "Borgonove Tech";
 export const DEFAULT_IMAGE = "/og-image.jpg";
@@ -175,7 +177,8 @@ const DYNAMIC_PREFIXES = [
   "/disciplinas/python-pandas/listas-exercicios/",
 ];
 
-const NOINDEX_PREFIXES = ["/admin"];
+// The blog depends on the PHP API, which production does not run yet.
+const NOINDEX_PREFIXES = BLOG_ENABLED ? ["/admin"] : ["/admin", "/blog"];
 
 const NOT_FOUND = {
   pt: { title: "Página não encontrada", description: "A página que você procura não existe ou foi movida." },
@@ -279,5 +282,7 @@ export function absoluteUrl(path) {
 }
 
 export function listIndexablePaths(pages) {
-  return Object.keys(pages).filter((path) => !NOINDEX_PREFIXES.some((prefix) => path.startsWith(prefix)));
+  return Object.keys(pages).filter(
+    (path) => !NOINDEX_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)),
+  );
 }

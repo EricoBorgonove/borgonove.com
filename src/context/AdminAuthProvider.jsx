@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AdminAuthContext } from "./adminAuthContext";
+import { ADMIN_ENABLED } from "../config/features";
 
 const ADMIN_API_BASE = `${import.meta.env.BASE_URL}api/admin`;
 
@@ -56,7 +57,14 @@ export function AdminAuthProvider({ children }) {
       }
     }
 
-    loadSession();
+    // While the admin is disabled, skip the session request on every visit;
+    // still check it when an /admin page is opened directly.
+    const onAdminPage = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+    if (ADMIN_ENABLED || onAdminPage) {
+      loadSession();
+    } else {
+      setIsLoading(false);
+    }
     return () => {
       isActive = false;
     };

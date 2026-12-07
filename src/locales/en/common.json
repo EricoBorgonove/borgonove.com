@@ -119,21 +119,56 @@
   "contactForm": {
     "name": "Name",
     "email": "Email",
+    "subject": "Subject",
+    "subjectPlaceholder": "Select a subject",
+    "subjects": {
+      "aulas-materiais": "Classes and materials",
+      "projeto-orcamento": "Project or quote",
+      "parceria": "Partnership",
+      "duvida-aluno": "Student question",
+      "outro": "Other"
+    },
+    "whatsapp": "WhatsApp",
+    "whatsappHint": "Include the area code, e.g. (11) 91234-5678.",
+    "company": "Company or institution",
     "message": "Message",
+    "optional": "optional",
+    "requiredMark": "required",
+    "messageCounter": "{{count}} of {{max}} characters",
+    "consentBefore": "I agree to the use of my data to answer this message, as described in the",
+    "consentLink": "Privacy Notice",
     "placeholderName": "Your name",
     "placeholderEmail": "your@email.com",
+    "placeholderWhatsapp": "(11) 91234-5678",
+    "placeholderCompany": "Where you work or study",
     "placeholderMessage": "Tell us a bit about what you need",
     "submit": "Send message",
     "sending": "Sending...",
-    "success": "Message sent successfully.",
-    "errorDefault": "Error while sending.",
+    "success": "Message sent successfully. I will reply soon.",
+    "fixErrors": "Please review the highlighted fields.",
+    "fieldErrors": {
+      "required": "This field is required.",
+      "invalidEmail": "Enter a valid email, like name@example.com.",
+      "invalidSubject": "Choose a subject from the list.",
+      "invalidWhatsapp": "Enter the number with area code (10 to 13 digits) or leave it blank.",
+      "longMessage": "The message can have at most 2000 characters.",
+      "longName": "The name can have at most 120 characters.",
+      "longCompany": "Company or institution can have at most 100 characters.",
+      "consent": "Check this box so we can reply."
+    },
     "errorMap": {
       "required": "Please fill in all required fields.",
       "invalidEmail": "Please provide a valid email.",
       "longMessage": "Message must be at most 2000 characters.",
-      "smtpConfig": "Incomplete email server configuration.",
-      "sendFail": "Unable to send email right now.",
-      "challenge": "Your browser blocked the security validation. Enable cookies and try again.",
+      "invalidSubject": "Choose a subject from the list.",
+      "invalidWhatsapp": "Please check the WhatsApp number.",
+      "consent": "You need to agree to the use of your data to send.",
+      "invalidField": "A field has an invalid format. Please review and try again.",
+      "captcha": "We could not confirm you are not a robot. Reload the page and try again.",
+      "tooMany": "Too many messages in a short time. Wait a few minutes and try again.",
+      "origin": "Sending was blocked for security. Open the form on the site and try again.",
+      "sendFail": "The message could not be sent right now. Please try again later.",
+      "network": "No connection to the server. Check your internet and try again.",
       "fallback": "Sending failed. Please try again."
     }
   },
@@ -444,7 +479,11 @@
       "Private Lessons"
     ],
     "services": "Services",
-    "serviceItems": ["Websites and landing pages", "Custom systems", "Technical consulting"],
+    "serviceItems": [
+      "Websites and landing pages",
+      "Custom systems",
+      "Technical consulting"
+    ],
     "support": "Support:",
     "supportHours": "Mon–Fri, 09:00 to 18:00"
   }

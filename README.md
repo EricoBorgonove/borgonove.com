@@ -45,6 +45,7 @@ Esse fluxo é ideal para treinar:
 - **React Router**
 - **Tailwind CSS**
 - JavaScript (ESM)
+- **Node + Fastify** (`server/`): serve o site e o `POST /api/contact`, que envia e-mail por SMTP (nodemailer)
 
 ---
 
@@ -55,13 +56,22 @@ npm install
 npm run dev
 ```
 
-Para as APIs PHP locais, em outro terminal:
+Formulário de contato: em outro terminal, suba o servidor Node (porta 3000).
+O Vite encaminha `/api/contact` para ele. Sem `TURNSTILE_SECRET` e fora de
+produção, a verificação anti-bot é pulada; sem `SMTP_*`, o envio responde `ERRO_ENVIO`.
+As variáveis estão documentadas em `.env.example`.
+
+```bash
+npm run dev:server
+```
+
+Blog e administração ainda são PHP. Para usá-los localmente, em outro terminal:
 
 ```bash
 npm run dev:api
 ```
 
-O Vite encaminha `/api` para `127.0.0.1:8080`. Para blog e administração, copie `public/api/db-config.php.example` para `public/api/db-config.php` e preencha os dados do seu MySQL. O arquivo final com credenciais é ignorado pelo Git. Sem esses dados, a conexão com o banco não funciona; não use credenciais fictícias em produção.
+O Vite encaminha o restante de `/api` para `127.0.0.1:8080`. Para blog e administração, copie `public/api/db-config.php.example` para `public/api/db-config.php` e preencha os dados do seu MySQL. O arquivo final com credenciais é ignorado pelo Git. Sem esses dados, a conexão com o banco não funciona; não use credenciais fictícias em produção.
 
 Verificação dos componentes e regressões de interface:
 
@@ -113,18 +123,47 @@ npm run lint && npm test && npm run build && npm run test:browser
 
 O Dokploy constrói o `Dockerfile` a cada push na `main`. O build da imagem roda
 `npm run lint` e `npm test` antes do `vite build`: se algo falhar, a imagem não é
-gerada e o container atual continua no ar. O nginx (`nginx.conf`) serve o SPA e
-os HTML por rota gerados por `scripts/generate-seo.mjs`.
+gerada e o container atual continua no ar.
 
-A imagem não tem PHP: `/api` responde 404, então blog, contato e admin não
-funcionam nela enquanto a API não for migrada.
+A imagem final roda `node server/index.js` na porta **3000**, como usuário não-root,
+com `HEALTHCHECK` em `GET /healthz`. O servidor:
+
+- serve `dist/` (cache longo em `/assets`, `no-cache` no HTML) e os HTML por rota
+  gerados por `scripts/generate-seo.mjs`, com fallback de SPA para `index.html`;
+- expõe `POST /api/contact`: valida os campos (regras em `shared/contact.js`, as
+  mesmas do formulário), confere Origin/Referer, limita por IP 30 requisições e
+  5 envios válidos a cada 15 minutos, valida o Cloudflare Turnstile e envia por SMTP autenticado com
+  verificação TLS. Remetente `MAIL_FROM`; o e-mail do visitante vai só no Reply-To.
+  Nenhum dado do formulário é gravado em log;
+- envia cabeçalhos de segurança (CSP liberando `challenges.cloudflare.com` para o Turnstile).
+
+Configuração no Dokploy:
+
+- **Environment**: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`,
+  `MAIL_FROM`, `MAIL_TO`, `TURNSTILE_SECRET` (veja `.env.example`).
+- **Build-time Arguments**: `VITE_TURNSTILE_SITE_KEY` (o Vite embute a site key no JavaScript).
+- **Domains**: a porta do container é `3000`.
+- **Advanced → Volumes**: bind mount do host (ex.: `/srv/borgonove/datasets`) para
+  `/app/datasets`, somente leitura. Os datasets de Pandas (~155 MB) não entram na
+  imagem; copie-os para a VPS quando mudarem:
+
+  ```bash
+  rsync -av --delete public/datasets/ usuario@vps:/srv/borgonove/datasets/
+  ```
+
+  Sem o volume, `/datasets` responde 404 e o resto do site funciona normalmente.
+
+Blog e administração (`public/api/blog`, `public/api/admin`) continuam em PHP e
+**não rodam nesta imagem**: `/api/*`, exceto o contato, responde 404. Por isso os
+links de Blog e Área administrativa ficam escondidos (menu, busca e sitemap) e
+`/blog` recebe `noindex`. Para reativar depois da migração, ligue os flags em
+`src/config/features.js`.
 
 ### GitHub Actions
 
-`.github/workflows/ci-deploy.yml`:
-1. `verify` — lint, testes unitários, build e testes Playwright (push e pull request)
-2. `deploy` — só depois do `verify` passar, envia `dist` para o cPanel HostGator
-   (com PHP) via SSH. Veja `docs/deploy_github_actions_cpanel_ssh_key.txt` (local, não versionado).
+`.github/workflows/ci.yml` roda lint, testes unitários, build e testes Playwright em
+push e pull request. Ele só verifica: não publica nada. O deploy é feito pelo Dokploy.
+O antigo deploy para o cPanel HostGator foi desativado, porque os domínios apontam para a VPS.
 
 ---
 

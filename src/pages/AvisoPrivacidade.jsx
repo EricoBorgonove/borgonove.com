@@ -9,7 +9,7 @@ const secoes = [
   {
     titulo: "1. Dados Que Podemos Coletar",
     itens: [
-      "Dados informados por você em formulários, como nome, e-mail e mensagem.",
+      "Dados informados por você no formulário de contato: nome, e-mail, assunto e mensagem e, se quiser, WhatsApp e empresa ou instituição.",
       "Dados técnicos de navegação, como endereço IP, navegador, dispositivo e páginas acessadas.",
       "Dados de uso gerados por cookies e tecnologias semelhantes.",
     ],
@@ -17,7 +17,7 @@ const secoes = [
   {
     titulo: "2. Finalidades Do Tratamento",
     itens: [
-      "Responder solicitações de contato e prestar suporte.",
+      "Responder às mensagens enviadas pelo formulário de contato e dar continuidade ao assunto tratado. Os dados do formulário não são usados para outra finalidade.",
       "Melhorar a experiência de navegação, desempenho e segurança do site.",
       "Realizar análises estatísticas de acesso e uso de funcionalidades.",
       "Personalizar conteúdo e comunicações, quando aplicável.",
@@ -27,6 +27,7 @@ const secoes = [
     titulo: "3. Base Legal (LGPD)",
     itens: [
       "Execução de procedimentos preliminares e atendimento de solicitações.",
+      "Consentimento, registrado na caixa de seleção do formulário de contato, para responder à sua mensagem.",
       "Legítimo interesse para melhoria contínua e segurança do serviço.",
       "Consentimento, quando necessário para determinadas tecnologias de rastreio.",
     ],
@@ -35,6 +36,7 @@ const secoes = [
     titulo: "4. Compartilhamento De Dados",
     itens: [
       "Seus dados podem ser tratados por provedores de hospedagem, e-mail e ferramentas técnicas.",
+      "Para proteger o formulário de contato contra robôs, usamos o Cloudflare Turnstile. Na página de contato, a Cloudflare recebe dados técnicos do navegador e do dispositivo, como o endereço IP, para verificar se o acesso é humano, conforme a política de privacidade da Cloudflare.",
       "Não comercializamos dados pessoais.",
       "Compartilhamentos ocorrem apenas quando necessários, com controles de segurança.",
     ],
@@ -52,6 +54,8 @@ const secoes = [
     itens: [
       "Adotamos medidas técnicas e administrativas para proteger dados pessoais.",
       "Os dados são mantidos pelo período necessário ao cumprimento das finalidades descritas.",
+      "Mensagens recebidas pelo formulário de contato ficam guardadas na caixa de e-mail contato@borgonove.com, em servidor de e-mail próprio, por até 12 meses após o último contato, e depois são apagadas.",
+      "O servidor do site não grava os dados do formulário em registros (logs).",
       "Quando aplicável, dados podem ser eliminados ou anonimizados ao fim do ciclo de uso.",
     ],
   },
@@ -89,7 +93,7 @@ export default function AvisoPrivacidade() {
 
       <PageHeader><PageTitle className="mb-4">{uiText(tx("Aviso de Privacidade"))}</PageTitle>
       <PageDescription className="text-sm">
-        {uiText(isEn ? "Last updated: February 16, 2026." : "Última atualização: 16 de fevereiro de 2026.")}
+        {uiText(isEn ? "Last updated: December 6, 2026." : "Última atualização: 6 de dezembro de 2026.")}
       </PageDescription></PageHeader>
 
       <Panel as="div" layout="plain" className="space-y-6">

@@ -167,7 +167,6 @@ const robots = [
   "Disallow: /_routes/",
   "",
   `Sitemap: ${seo.SITE_URL}/sitemap.xml`,
-  `Sitemap: ${seo.SITE_URL}/api/blog/sitemap.php`,
   "",
 ].join("\n");
 fs.writeFileSync(path.join(distDir, "robots.txt"), robots);
