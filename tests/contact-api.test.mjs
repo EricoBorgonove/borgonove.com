@@ -29,7 +29,7 @@ const VALID = Object.freeze({
   turnstileToken: "token-ok",
 });
 
-function createHarness({ captcha = async () => ({ ok: true }), sendMail, rateLimit } = {}) {
+function createHarness({ captcha = async () => ({ ok: true }), sendMail, rateLimit, requestRateLimit } = {}) {
   const sent = [];
   const logs = [];
   const captchaCalls = [];
@@ -48,6 +48,7 @@ function createHarness({ captcha = async () => ({ ok: true }), sendMail, rateLim
       return captcha(token, ip);
     },
     rateLimit: rateLimit ?? { limit: 100, windowMs: 60_000 },
+    requestRateLimit: requestRateLimit ?? { limit: 1000, windowMs: 60_000 },
     logger: { level: "info", stream: { write: (line) => logs.push(line) } },
   });
   return { appPromise, sent, logs, captchaCalls };
@@ -258,6 +259,30 @@ describe("POST /api/contact", () => {
 
     const otherIp = await post(app, VALID, { "x-forwarded-for": "203.0.113.9" });
     assert.equal(otherIp.status, 200);
+  });
+
+  test("limite geral: a 31ª requisição em 15 minutos é bloqueada, mesmo inválida ou malformada", async () => {
+    harness = createHarness({ requestRateLimit: { limit: 30, windowMs: 15 * 60 * 1000 } });
+    app = await harness.appPromise;
+    for (let index = 0; index < 10; index += 1) assert.equal((await post(app, {})).status, 400);
+    for (let index = 0; index < 10; index += 1) assert.equal((await post(app, "{malformado")).status, 400);
+    for (let index = 0; index < 10; index += 1) {
+      assert.equal((await post(app, VALID, { origin: "https://evil.example" })).status, 403);
+    }
+    const blocked = await post(app, VALID);
+    assert.equal(blocked.status, 429);
+    assert.deepEqual(blocked.body, { ok: false, error: "MUITAS_TENTATIVAS" });
+    assert.equal(harness.captchaCalls.length, 0);
+    assert.equal(harness.sent.length, 0);
+
+    const otherIp = await post(app, VALID, { "x-forwarded-for": "203.0.113.10" });
+    assert.equal(otherIp.status, 200);
+  });
+
+  test("requisições inválidas não chegam ao Turnstile", async () => {
+    await post(app, { ...VALID, email: "invalido" });
+    await post(app, { ...VALID, consentimento: false });
+    assert.equal(harness.captchaCalls.length, 0);
   });
 
   test("rotas PHP antigas respondem 404 em JSON", async () => {

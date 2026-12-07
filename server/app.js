@@ -43,7 +43,11 @@ export async function buildApp({
   mail,
   production = false,
   allowedOrigins = [],
+  // Valid submissions (each one costs a captcha check and an e-mail).
   rateLimit = { limit: 5, windowMs: 15 * 60 * 1000 },
+  // Every request to /api/contact, valid or not, so malformed requests
+  // cannot hammer the server either.
+  requestRateLimit = { limit: 30, windowMs: 15 * 60 * 1000 },
   trustProxy = "loopback,linklocal,uniquelocal",
   logger = true,
 }) {
@@ -67,11 +71,19 @@ export async function buildApp({
     verifyCaptcha ?? createTurnstileVerifier({ secret: turnstileSecret, production, logger: app.log });
 
   const rateLimiter = createRateLimiter(rateLimit);
-  app.decorate("contactRateLimiter", rateLimiter);
+  const requestLimiter = createRateLimiter(requestRateLimit);
 
   app.get("/healthz", async () => ({ ok: true }));
 
-  app.post("/api/contact", async (request, reply) => {
+  // onRequest runs before the body is parsed, so malformed requests count too.
+  const limitRequests = async (request, reply) => {
+    if (!requestLimiter.hit(request.ip)) {
+      reply.header("Cache-Control", "no-store");
+      return reply.code(429).send({ ok: false, error: "MUITAS_TENTATIVAS" });
+    }
+  };
+
+  app.post("/api/contact", { onRequest: limitRequests }, async (request, reply) => {
     reply.header("Cache-Control", "no-store");
 
     if (!isAllowedOrigin(request.headers, { allowedOrigins })) {
