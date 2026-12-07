@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button, Input, Panel, Select, Textarea } from "./ui/Patterns";
+import { useSiteTheme } from "../hooks/useSiteTheme";
 import { useTurnstile } from "../hooks/useTurnstile";
 import {
   CONTACT_SUBJECTS,
@@ -115,11 +116,12 @@ export default function ContactForm() {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const language = (i18n.resolvedLanguage || i18n.language || "pt").startsWith("en") ? "en" : "pt";
+  const siteTheme = useSiteTheme();
   const {
     containerRef: turnstileRef,
     getToken: getTurnstileToken,
     enabled: turnstileEnabled,
-  } = useTurnstile({ siteKey: TURNSTILE_SITE_KEY, language });
+  } = useTurnstile({ siteKey: TURNSTILE_SITE_KEY, language, theme: siteTheme });
 
   const [values, setValues] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
@@ -397,7 +399,11 @@ export default function ContactForm() {
         />
       </div>
 
-      {turnstileEnabled && <div ref={turnstileRef} className="mt-6 flex justify-center" />}
+      {/* Space reserved for the Turnstile widget (300 x 65), so the button
+          does not move when it loads. */}
+      {turnstileEnabled && (
+        <div ref={turnstileRef} data-testid="turnstile" className="mt-6 flex min-h-[65px] justify-center" />
+      )}
 
       <div className="mt-8 flex flex-col items-center gap-3">
         <Button
