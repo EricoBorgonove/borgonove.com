@@ -131,8 +131,8 @@ com `HEALTHCHECK` em `GET /healthz`. O servidor:
 - serve `dist/` (cache longo em `/assets`, `no-cache` no HTML) e os HTML por rota
   gerados por `scripts/generate-seo.mjs`, com fallback de SPA para `index.html`;
 - expõe `POST /api/contact`: valida os campos (regras em `shared/contact.js`, as
-  mesmas do formulário), confere Origin/Referer, limita 5 envios válidos por IP a
-  cada 15 minutos, valida o Cloudflare Turnstile e envia por SMTP autenticado com
+  mesmas do formulário), confere Origin/Referer, limita por IP 30 requisições e
+  5 envios válidos a cada 15 minutos, valida o Cloudflare Turnstile e envia por SMTP autenticado com
   verificação TLS. Remetente `MAIL_FROM`; o e-mail do visitante vai só no Reply-To.
   Nenhum dado do formulário é gravado em log;
 - envia cabeçalhos de segurança (CSP liberando `challenges.cloudflare.com` para o Turnstile).
@@ -143,16 +143,27 @@ Configuração no Dokploy:
   `MAIL_FROM`, `MAIL_TO`, `TURNSTILE_SECRET` (veja `.env.example`).
 - **Build-time Arguments**: `VITE_TURNSTILE_SITE_KEY` (o Vite embute a site key no JavaScript).
 - **Domains**: a porta do container é `3000`.
+- **Advanced → Volumes**: bind mount do host (ex.: `/srv/borgonove/datasets`) para
+  `/app/datasets`, somente leitura. Os datasets de Pandas (~155 MB) não entram na
+  imagem; copie-os para a VPS quando mudarem:
+
+  ```bash
+  rsync -av --delete public/datasets/ usuario@vps:/srv/borgonove/datasets/
+  ```
+
+  Sem o volume, `/datasets` responde 404 e o resto do site funciona normalmente.
 
 Blog e administração (`public/api/blog`, `public/api/admin`) continuam em PHP e
-**não rodam nesta imagem**: `/api/*`, exceto o contato, responde 404.
+**não rodam nesta imagem**: `/api/*`, exceto o contato, responde 404. Por isso os
+links de Blog e Área administrativa ficam escondidos (menu, busca e sitemap) e
+`/blog` recebe `noindex`. Para reativar depois da migração, ligue os flags em
+`src/config/features.js`.
 
 ### GitHub Actions
 
-`.github/workflows/ci-deploy.yml`:
-1. `verify` — lint, testes unitários, build e testes Playwright (push e pull request)
-2. `deploy` — só depois do `verify` passar, envia `dist` para o cPanel HostGator
-   (com PHP) via SSH. Veja `docs/deploy_github_actions_cpanel_ssh_key.txt` (local, não versionado).
+`.github/workflows/ci.yml` roda lint, testes unitários, build e testes Playwright em
+push e pull request. Ele só verifica: não publica nada. O deploy é feito pelo Dokploy.
+O antigo deploy para o cPanel HostGator foi desativado, porque os domínios apontam para a VPS.
 
 ---
 
