@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import nodemailer from "nodemailer";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
+import { createPool, createRepository, readDbConfig } from "./db.js";
 
 const config = readConfig();
 const distDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
@@ -23,6 +24,9 @@ const transport = nodemailer.createTransport({
   socketTimeout: 20_000,
 });
 
+const dbConfig = readDbConfig();
+const pool = dbConfig.configured ? createPool(dbConfig) : null;
+
 const app = await buildApp({
   distDir,
   datasetsDir: config.datasetsDir || undefined,
@@ -33,7 +37,13 @@ const app = await buildApp({
   mailer: transport,
   turnstileSecret: config.turnstileSecret,
   logger: { level: config.production ? "info" : "debug" },
+  repository: pool ? createRepository(pool) : undefined,
+  dbTimezone: dbConfig.timezone,
 });
+
+if (!pool) {
+  app.log.warn("DB_NAME/DB_USER ausentes: o blog e o admin vão responder com erro.");
+}
 
 if (!config.smtp.user || !config.smtp.pass) {
   app.log.warn("SMTP_USER/SMTP_PASS ausentes: o envio de e-mail vai falhar.");
@@ -41,7 +51,10 @@ if (!config.smtp.user || !config.smtp.pass) {
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
-    app.close().then(() => process.exit(0));
+    app
+      .close()
+      .then(() => pool?.end())
+      .then(() => process.exit(0));
   });
 }
 
