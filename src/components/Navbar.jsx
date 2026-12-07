@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import logo from "../assets/images/logo.webp";
 import logoB9 from "../assets/images/logob9.webp";
 import { useAdminAuth } from "../hooks/useAdminAuth";
+import { ADMIN_ENABLED, BLOG_ENABLED } from "../config/features";
 
 const sectionItems = [
   { href: "/roadmaps", label: "Roadmaps" },
@@ -202,7 +203,7 @@ export default function Navbar() {
         path: "/aviso-de-privacidade",
         keywords: "privacidade privacy lgpd cookies dados data",
       },
-      {
+      BLOG_ENABLED && {
         title: t("navbar.blog"),
         subtitle: pageLabel,
         path: "/blog",
@@ -456,13 +457,13 @@ export default function Navbar() {
         path: "/contato",
         keywords: "contato contact fale conosco talk email telefone phone",
       },
-      {
+      ADMIN_ENABLED && {
         title: t("navbar.adminArea"),
         subtitle: pageLabel,
         path: "/admin",
         keywords: "admin administrativa dashboard painel login restrito protected",
       },
-    ];
+    ].filter(Boolean);
 
     if (!searchData) {
       return baseSearchItems;
@@ -654,9 +655,11 @@ export default function Navbar() {
               {uiText(t("navbar.roadmaps"))}
             </Link>
           ))}
-          <Link to="/blog" className="menu-link whitespace-nowrap">
-            {uiText(t("navbar.blog"))}
-          </Link>
+          {BLOG_ENABLED && (
+            <Link to="/blog" className="menu-link whitespace-nowrap">
+              {uiText(t("navbar.blog"))}
+            </Link>
+          )}
           <Link to="/utilidades" className="menu-link whitespace-nowrap">
             {uiText(t("navbar.utilities"))}
           </Link>
@@ -737,6 +740,7 @@ export default function Navbar() {
             label={uiText(t("navbar.language"))}
           />
 
+          {ADMIN_ENABLED && (
           <Link
             to="/admin"
             className={`h-9 min-w-9 rounded-xl border border-slate-700 inline-flex items-center justify-center px-3 transition ${
@@ -754,6 +758,7 @@ export default function Navbar() {
               />
             </svg>
           </Link>
+          )}
 
           <ThemeToggle theme={theme} onToggle={toggleTheme} labels={themeLabels} />
         </div>
@@ -778,9 +783,11 @@ export default function Navbar() {
               {uiText(t("navbar.roadmaps"))}
             </Link>
           ))}
-          <Link to="/blog" className="block py-2" onClick={handleCloseMobileMenu}>
-            {uiText(t("navbar.blog"))}
-          </Link>
+          {BLOG_ENABLED && (
+            <Link to="/blog" className="block py-2" onClick={handleCloseMobileMenu}>
+              {uiText(t("navbar.blog"))}
+            </Link>
+          )}
           <Link to="/utilidades" className="block py-2" onClick={handleCloseMobileMenu}>
             {uiText(t("navbar.utilities"))}
           </Link>
@@ -794,6 +801,7 @@ export default function Navbar() {
           >
             {uiText(t("navbar.talkToUs"))}
           </Link>
+          {ADMIN_ENABLED && (
           <Link
             to="/admin"
             onClick={handleCloseMobileMenu}
@@ -812,6 +820,7 @@ export default function Navbar() {
             </svg>
             <span>{uiText(t("navbar.adminArea"))}</span>
           </Link>
+          )}
           <div className="mt-2 flex items-center justify-center gap-2">
             <LanguageToggle
               currentLanguage={currentLanguage}
