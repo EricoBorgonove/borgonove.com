@@ -136,7 +136,9 @@ Configuração no Dokploy:
 
 - **Environment**: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`,
   `MAIL_FROM`, `MAIL_TO`, `TURNSTILE_SECRET` (veja `.env.example`).
-- **Build-time Arguments**: `VITE_TURNSTILE_SITE_KEY` (o Vite embute a site key no JavaScript).
+- **Site key do Turnstile**: vem de `.env.production` (pública, versionada). O build
+  falha se ela não chegar ao `dist/`. O build arg `VITE_TURNSTILE_SITE_KEY` é opcional
+  e, se não estiver vazio, sobrescreve o arquivo.
 - **Domains**: a porta do container é `3000`.
 - **Advanced → Volumes**: bind mount do host (ex.: `/srv/borgonove/datasets`) para
   `/app/datasets`, somente leitura. Os datasets de Pandas (~155 MB) não entram na

@@ -19,5 +19,13 @@ export default defineConfig({
       reuseExistingServer: true,
       env: { API_PROXY_TARGET: "http://127.0.0.1:3100" },
     },
+    {
+      // Same app with a Turnstile site key (Cloudflare's public test key),
+      // for tests/browser/turnstile.spec.js. The Cloudflare script is mocked.
+      command: "npm run dev -- --host 127.0.0.1 --port 5174 --strictPort",
+      url: "http://127.0.0.1:5174",
+      reuseExistingServer: true,
+      env: { API_PROXY_TARGET: "http://127.0.0.1:3100", VITE_TURNSTILE_SITE_KEY: "1x00000000000000000000AA" },
+    },
   ],
 });
