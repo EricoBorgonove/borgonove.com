@@ -8,7 +8,9 @@ dist
 docs
 playwright-report
 test-results
-.env*
+.env
+.env.*
+!.env.example
 *.log
 public/api/contact-config.php
 public/api/db-config.php
