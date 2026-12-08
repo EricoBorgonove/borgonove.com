@@ -20,6 +20,8 @@ async function parseJsonSafe(response) {
 export function AdminAuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [adminUser, setAdminUser] = useState(null);
+  // Sent in X-CSRF-Token on every request that changes data.
+  const [csrfToken, setCsrfToken] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -40,11 +42,13 @@ export function AdminAuthProvider({ children }) {
         if (response.ok && data?.ok && data?.authenticated) {
           setIsAuthenticated(true);
           setAdminUser(data.user || null);
+          setCsrfToken(data.csrfToken || "");
           return;
         }
 
         setIsAuthenticated(false);
         setAdminUser(null);
+        setCsrfToken("");
       } catch {
         if (isActive) {
           setIsAuthenticated(false);
@@ -88,6 +92,7 @@ export function AdminAuthProvider({ children }) {
       if (response.ok && data?.ok && data?.authenticated) {
         setIsAuthenticated(true);
         setAdminUser(data.user || null);
+        setCsrfToken(data.csrfToken || "");
         return { ok: true };
       }
 
@@ -109,12 +114,14 @@ export function AdminAuthProvider({ children }) {
       await fetch(`${ADMIN_API_BASE}/logout.php`, {
         method: "POST",
         credentials: "same-origin",
+        headers: { "X-CSRF-Token": csrfToken },
       });
     } catch {
       // Limpa o estado local mesmo se o endpoint falhar.
     } finally {
       setIsAuthenticated(false);
       setAdminUser(null);
+      setCsrfToken("");
     }
   }
 
@@ -124,6 +131,7 @@ export function AdminAuthProvider({ children }) {
         isAuthenticated,
         isLoading,
         adminUser,
+        csrfToken,
         signIn,
         signOut,
       }}

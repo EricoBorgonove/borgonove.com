@@ -2,7 +2,6 @@
 // scripts/generate-seo.mjs (static HTML per route, sitemap.xml, robots.txt).
 // Keep this file free of JSX and browser APIs so Node can import it.
 
-import { BLOG_ENABLED } from "../config/features.js";
 
 export const SITE_URL = "https://borgonove.tech";
 export const SITE_NAME = "Borgonove Tech";
@@ -177,8 +176,12 @@ const DYNAMIC_PREFIXES = [
   "/disciplinas/python-pandas/listas-exercicios/",
 ];
 
-// The blog depends on the PHP API, which production does not run yet.
-const NOINDEX_PREFIXES = BLOG_ENABLED ? ["/admin"] : ["/admin", "/blog"];
+const NOINDEX_PREFIXES = ["/admin"];
+
+// Indexable, but not listed in sitemap.xml: blog posts have their own
+// sitemap (/sitemap-blog.xml, built from the database by the server).
+// Listing /blog in sitemap.xml and robots.txt is left to a separate change.
+const OUTSIDE_SITEMAP_PREFIXES = ["/blog"];
 
 const NOT_FOUND = {
   pt: { title: "Página não encontrada", description: "A página que você procura não existe ou foi movida." },
@@ -281,8 +284,14 @@ export function absoluteUrl(path) {
   return `${SITE_URL}${path === "/" ? "/" : path}`;
 }
 
+function matchesPrefix(path, prefixes) {
+  return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
 export function listIndexablePaths(pages) {
-  return Object.keys(pages).filter(
-    (path) => !NOINDEX_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)),
-  );
+  return Object.keys(pages).filter((path) => !matchesPrefix(path, NOINDEX_PREFIXES));
+}
+
+export function listSitemapPaths(pages) {
+  return listIndexablePaths(pages).filter((path) => !matchesPrefix(path, OUTSIDE_SITEMAP_PREFIXES));
 }

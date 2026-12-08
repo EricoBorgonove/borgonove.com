@@ -1,6 +1,5 @@
-// Sections that depend on the PHP API (public/api/blog, public/api/admin).
-// The production server (server/) is Node and does not run PHP, so these stay
-// hidden from menus, search and the sitemap until they are migrated.
-// The routes still exist; turning a flag on brings the links back.
-export const BLOG_ENABLED = false;
-export const ADMIN_ENABLED = false;
+// Blog and admin links in the menu, mobile menu and search. Their API runs
+// in the Node server (server/routes/blog.js, server/routes/admin.js) with
+// MariaDB. Turning a flag off hides the links; the routes keep working.
+export const BLOG_ENABLED = true;
+export const ADMIN_ENABLED = true;

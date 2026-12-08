@@ -285,8 +285,8 @@ describe("POST /api/contact", () => {
     assert.equal(harness.captchaCalls.length, 0);
   });
 
-  test("rotas PHP antigas respondem 404 em JSON", async () => {
-    const response = await app.inject({ method: "GET", url: "/api/blog/posts.php" });
+  test("rotas de API desconhecidas respondem 404 em JSON", async () => {
+    const response = await app.inject({ method: "GET", url: "/api/nao-existe.php" });
     assert.equal(response.statusCode, 404);
     assert.equal(response.json().ok, false);
   });

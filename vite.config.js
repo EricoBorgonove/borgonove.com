@@ -1,20 +1,24 @@
+import process from "node:process";
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+
+// The Node server (npm run dev:server). The browser tests point this at
+// their own API server (tests/support/e2e-api-server.mjs).
+const apiTarget = process.env.API_PROXY_TARGET || "http://127.0.0.1:3000";
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      // Contact form: Node server (npm run dev:server).
-      "/api/contact": {
-        target: "http://127.0.0.1:3000",
+      // Contact, blog and admin APIs: Node server (npm run dev:server).
+      "/api": {
+        target: apiTarget,
         changeOrigin: false,
       },
-      // Blog and admin: PHP (npm run dev:api).
-      "/api": {
-        target: "http://localhost:8080",
-        changeOrigin: true,
+      "/sitemap-blog.xml": {
+        target: apiTarget,
+        changeOrigin: false,
       },
     },
   },

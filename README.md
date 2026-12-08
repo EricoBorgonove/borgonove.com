@@ -56,8 +56,8 @@ npm install
 npm run dev
 ```
 
-Formulário de contato: em outro terminal, suba o servidor Node (porta 3000).
-O Vite encaminha `/api/contact` para ele. Sem `TURNSTILE_SECRET` e fora de
+Formulário de contato, blog e admin: em outro terminal, suba o servidor Node (porta 3000).
+O Vite encaminha `/api` e `/sitemap-blog.xml` para ele. Sem `TURNSTILE_SECRET` e fora de
 produção, a verificação anti-bot é pulada; sem `SMTP_*`, o envio responde `ERRO_ENVIO`.
 As variáveis estão documentadas em `.env.example`.
 
@@ -65,13 +65,8 @@ As variáveis estão documentadas em `.env.example`.
 npm run dev:server
 ```
 
-Blog e administração ainda são PHP. Para usá-los localmente, em outro terminal:
-
-```bash
-npm run dev:api
-```
-
-O Vite encaminha o restante de `/api` para `127.0.0.1:8080`. Para blog e administração, copie `public/api/db-config.php.example` para `public/api/db-config.php` e preencha os dados do seu MySQL. O arquivo final com credenciais é ignorado pelo Git. Sem esses dados, a conexão com o banco não funciona; não use credenciais fictícias em produção.
+O blog e o admin precisam de um MariaDB/MySQL nas variáveis `DB_*` (veja
+[Blog e admin](#blog-e-admin)).
 
 Verificação dos componentes e regressões de interface:
 
@@ -155,11 +150,36 @@ Configuração no Dokploy:
 
   Sem o volume, `/datasets` responde 404 e o resto do site funciona normalmente.
 
-Blog e administração (`public/api/blog`, `public/api/admin`) continuam em PHP e
-**não rodam nesta imagem**: `/api/*`, exceto o contato, responde 404. Por isso os
-links de Blog e Área administrativa ficam escondidos (menu, busca e sitemap) e
-`/blog` recebe `noindex`. Para reativar depois da migração, ligue os flags em
-`src/config/features.js`.
+### Blog e admin
+
+O blog (`/api/blog/posts.php`, `/blog/<slug>`, `/sitemap-blog.xml`) e o admin
+(`/api/admin/*.php`) rodam no servidor Node (`server/routes/`), com os dados em
+MariaDB/MySQL. As URLs terminam em `.php` porque mantêm o contrato da antiga API PHP.
+
+- **Banco**: um serviço MariaDB no Dokploy, com as variáveis `DB_HOST`, `DB_PORT`,
+  `DB_NAME`, `DB_USER` e `DB_PASSWORD` no site (veja `.env.example`).
+- **Tabelas**: `npm run db:migrate` cria o que falta (`server/sql/schema.sql`). Pode
+  rodar quantas vezes quiser: não apaga nem altera dados. No Dokploy, rode no
+  terminal do container do site depois do primeiro deploy e sempre que o schema mudar.
+- **Usuário admin**: `npm run admin:create -- --username <usuario> --name "Nome"`.
+  A senha é pedida no terminal, sem eco (mínimo de 12 caracteres). Se o usuário já
+  existir, a senha é trocada e as sessões abertas dele são encerradas. Sem terminal
+  interativo, passe `ADMIN_PASSWORD` só para o comando; ela não é gravada nem exibida.
+- **Importar da HostGator**: no phpMyAdmin, exporte `admin_users` e `blog_posts` em
+  modo *Personalizado*, só **dados**, formato SQL. Rode `npm run db:migrate` e depois
+  importe o arquivo no banco novo. O formato está em `tests/fixtures/hostgator-dump.sql`,
+  e `tests/mariadb.test.mjs` testa a importação. Os hashes `$2y$` do PHP continuam
+  valendo. As capas dos posts são URLs (`cover_image_url`); não havia upload. Imagens
+  hospedadas na própria HostGator precisam ir para `public/images` antes do desligamento.
+- **Backup**: agende o backup do serviço MariaDB no Dokploy (aba *Backups*, com um
+  destino S3). Para uma cópia manual:
+  `mariadb-dump --single-transaction -u <usuario> -p <banco> > backup.sql`.
+- **Segurança**: sessão em cookie `HttpOnly`, `Secure` em produção e `SameSite=Lax`,
+  válida só em `/api/admin`. Expira após 2 h sem uso ou 12 h depois do login. Toda
+  alteração confere a origem e o cabeçalho `X-CSRF-Token`. O login aceita 5 erros a
+  cada 15 min, por IP e por usuário.
+- **Conteúdo**: os posts são texto puro. Parágrafos são separados por linha em
+  branco, e HTML digitado aparece como texto.
 
 ### GitHub Actions
 

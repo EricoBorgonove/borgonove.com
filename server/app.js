@@ -4,7 +4,11 @@ import Fastify, { LogController } from "fastify";
 import fastifyCompress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
 import { ContactError, handleContact } from "./contact.js";
+import { unavailableRepository } from "./db.js";
+import { nowAt } from "./posts.js";
 import { createRateLimiter } from "./rateLimit.js";
+import adminRoutes from "./routes/admin.js";
+import blogRoutes from "./routes/blog.js";
 import { isAllowedOrigin, securityHeaders } from "./security.js";
 import { createTurnstileVerifier } from "./turnstile.js";
 
@@ -52,6 +56,13 @@ export async function buildApp({
   requestRateLimit = { limit: 30, windowMs: 15 * 60 * 1000 },
   trustProxy = "loopback,linklocal,uniquelocal",
   logger = true,
+  // Blog and admin (server/db.js). Without a repository they answer with
+  // their error codes, as the PHP version did without db-config.
+  repository = unavailableRepository(),
+  dbTimezone = "-03:00",
+  now = Date.now,
+  // Overrides for tests: loginLimit, loginFailureDelayMs, session.
+  admin = {},
 }) {
   const app = Fastify({
     // Request logging is off: it would record IPs and URLs of every visitor.
@@ -107,7 +118,6 @@ export async function buildApp({
     }
   });
 
-  // Other API routes (blog, admin) were PHP and do not exist in this server.
   app.all("/api/*", async (request, reply) => reply.code(404).send({ ok: false, error: "NAO_ENCONTRADO" }));
 
   app.setErrorHandler((error, request, reply) => {
@@ -119,6 +129,20 @@ export async function buildApp({
     }
     return reply.code(status).send(status >= 500 ? "Erro interno" : error.message);
   });
+
+  const indexPath = distDir ? path.join(distDir, "index.html") : null;
+  const hasDist = Boolean(indexPath && fs.existsSync(indexPath));
+
+  const logError = (request, error, message) => request.log.error({ err: safeError(error) }, message);
+  const dbNow = () => nowAt(dbTimezone, new Date(now()));
+  await app.register(blogRoutes, {
+    repository,
+    dbNow,
+    timezone: dbTimezone,
+    indexPath: hasDist ? indexPath : null,
+    logError,
+  });
+  await app.register(adminRoutes, { repository, production, allowedOrigins, dbNow, now, logError, ...admin });
 
   if (datasetsDir) {
     if (fs.existsSync(datasetsDir)) {
@@ -138,8 +162,6 @@ export async function buildApp({
     }
   }
 
-  const indexPath = distDir ? path.join(distDir, "index.html") : null;
-  const hasDist = Boolean(indexPath && fs.existsSync(indexPath));
   if (!hasDist) {
     app.log.warn("dist/index.html não encontrado: servindo apenas a API (rode npm run build).");
     return app;

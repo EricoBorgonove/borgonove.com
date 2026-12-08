@@ -3,6 +3,7 @@ import { Button, Input, PageDescription, PageHeader, PageTemplate, PageTitle, Pa
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useAdminAuth } from "../hooks/useAdminAuth";
 
 const API_URL = `${import.meta.env.BASE_URL}api/admin/blog/posts.php`;
 
@@ -46,6 +47,7 @@ export default function AdminBlog() {
 
   const { i18n } = useTranslation();
   const navigate = useNavigate();
+  const { csrfToken } = useAdminAuth();
   const isEn = i18n.resolvedLanguage?.startsWith("en");
 
   const [posts, setPosts] = useState([]);
@@ -194,6 +196,7 @@ export default function AdminBlog() {
         credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken,
         },
         body: JSON.stringify(payload),
       });
@@ -208,8 +211,9 @@ export default function AdminBlog() {
         throw new Error(txt.saveError);
       }
 
-      setNotice(txt.saveSuccess);
+      // resetForm clears the notice, so the success message comes after it.
       resetForm();
+      setNotice(txt.saveSuccess);
       await loadPosts();
     } catch {
       setError(txt.saveError);
@@ -228,6 +232,7 @@ export default function AdminBlog() {
       const response = await fetch(`${API_URL}?id=${id}`, {
         method: "DELETE",
         credentials: "same-origin",
+        headers: { "X-CSRF-Token": csrfToken },
       });
       const data = await parseJsonSafe(response);
 

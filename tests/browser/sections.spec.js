@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-// Blog and admin depend on the PHP API, which production does not run
-// (src/config/features.js). Their links stay hidden until they are migrated.
+// Blog and admin run on the Node server (src/config/features.js): their
+// links are back in the menu, the mobile menu and the search.
 
 function setup(page, language = "pt") {
   return page.addInitScript((value) => {
@@ -10,40 +10,35 @@ function setup(page, language = "pt") {
   }, language);
 }
 
-test("menu, menu mobile e busca não mostram Blog nem Área administrativa", async ({ page }) => {
+test("menu, menu mobile e busca mostram Blog e Área administrativa", async ({ page }) => {
   await setup(page);
-  const adminRequests = [];
-  page.on("request", (request) => {
-    if (request.url().includes("/api/admin/")) adminRequests.push(request.url());
-  });
-
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const header = page.locator("header");
-  await expect(header.getByRole("link", { name: "Disciplinas" }).first()).toBeVisible();
-  await expect(header.getByRole("link", { name: "Blog" })).toHaveCount(0);
-  await expect(header.locator('a[href="/admin"]')).toHaveCount(0);
+  await expect(header.getByRole("link", { name: "Blog", exact: true }).first()).toBeVisible();
+  await expect(header.locator('a[href="/admin"]').first()).toBeVisible();
 
   await page.getByRole("button", { name: "Buscar" }).first().click();
   await page.getByRole("searchbox").first().fill("blog");
-  await expect(page.getByText("Nenhum resultado encontrado.").first()).toBeVisible();
+  await expect(page.locator('a[href="/blog"]').last()).toBeVisible();
   await page.getByRole("searchbox").first().fill("administrativa");
-  await expect(page.getByText("Nenhum resultado encontrado.").first()).toBeVisible();
+  await expect(page.locator('a[href="/admin"]').last()).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: /Abrir menu|Open menu/ }).click();
-  await expect(header.getByRole("link", { name: "Utilidades" }).last()).toBeVisible();
-  await expect(header.getByRole("link", { name: "Blog" })).toHaveCount(0);
-  await expect(header.locator('a[href="/admin"]')).toHaveCount(0);
-
-  // No session check on public pages while the admin is disabled.
-  expect(adminRequests).toEqual([]);
+  await expect(header.getByRole("link", { name: "Blog", exact: true }).last()).toBeVisible();
+  await expect(header.locator('a[href="/admin"]').last()).toBeVisible();
 });
 
-test("/blog fica fora do índice enquanto estiver desativado", async ({ page }) => {
+test("/blog pode ser indexado e /admin continua fora do índice", async ({ page }) => {
   await setup(page);
   await page.goto("/blog");
+  await expect(page.locator("main h1").first()).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://borgonove.tech/blog");
+
+  await page.goto("/admin/login");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
 });
 
