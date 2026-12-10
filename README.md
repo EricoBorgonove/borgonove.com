@@ -161,6 +161,13 @@ MariaDB/MySQL. As URLs terminam em `.php` porque mantêm o contrato da antiga AP
 - **Tabelas**: `npm run db:migrate` cria o que falta (`server/sql/schema.sql`). Pode
   rodar quantas vezes quiser: não apaga nem altera dados. No Dokploy, rode no
   terminal do container do site depois do primeiro deploy e sempre que o schema mudar.
+- **Telas**: `/admin/blog` lista os posts (filtro por status, busca e ações:
+  publicar, arquivar, voltar a rascunho, excluir). `/admin/blog/novo` e
+  `/admin/blog/<id>/editar` abrem o editor em página inteira, com pré-visualização.
+  Posts **arquivados** saem do blog público e do `/sitemap-blog.xml`, mas continuam no painel.
+- **Atualizações de schema**: depois de um deploy que muda o banco, rode de novo
+  `npm run db:migrate` no container (as mudanças em tabelas que já existem estão em
+  `MIGRATIONS`, em `server/db.js`).
 - **Usuário admin**: `npm run admin:create -- --username <usuario> --name "Nome"`.
   A senha é pedida no terminal, sem eco (mínimo de 12 caracteres). Se o usuário já
   existir, a senha é trocada e as sessões abertas dele são encerradas. Sem terminal
