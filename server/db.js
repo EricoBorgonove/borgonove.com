@@ -64,13 +64,44 @@ export function schemaStatements(sql = fs.readFileSync(SCHEMA_PATH, "utf8")) {
     .filter(Boolean);
 }
 
-/** Creates the missing tables. Safe to run any number of times. */
+const STATUS_ENUM = "ENUM('draft', 'published', 'archived')";
+
+/**
+ * Changes for databases created by an older schema.sql. Each one checks
+ * whether it is still needed, so running them again does nothing.
+ */
+export const MIGRATIONS = [
+  {
+    name: "blog_posts.status aceita archived",
+    async needed(pool) {
+      const [columns] = await pool.query(
+        `SELECT COLUMN_TYPE AS type FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'blog_posts' AND COLUMN_NAME = 'status'`,
+      );
+      return columns.length > 0 && !String(columns[0].type).includes("'archived'");
+    },
+    sql: `ALTER TABLE blog_posts MODIFY status ${STATUS_ENUM} NOT NULL DEFAULT 'draft'`,
+  },
+];
+
+/**
+ * Creates the missing tables, then applies the pending migrations. Safe to
+ * run any number of times. Returns how many statements ran and which
+ * migrations were applied.
+ */
 export async function migrate(pool) {
   const statements = schemaStatements();
   for (const statement of statements) {
     await pool.query(statement);
   }
-  return statements.length;
+  const applied = [];
+  for (const migration of MIGRATIONS) {
+    if (await migration.needed(pool)) {
+      await pool.query(migration.sql);
+      applied.push(migration.name);
+    }
+  }
+  return { statements: statements.length, applied };
 }
 
 const POST_COLUMNS = `id, slug, title_pt, title_en, excerpt_pt, excerpt_en, content_pt, content_en,
@@ -186,8 +217,28 @@ export function createRepository(pool) {
       return post ?? null;
     },
 
-    async listAllPosts() {
-      return rows(`SELECT ${POST_COLUMNS} FROM blog_posts ORDER BY created_at DESC, id DESC`);
+    /** Admin list, newest first. `status` and `q` (title or slug) are optional. */
+    async listAllPosts({ status = null, q = "" } = {}) {
+      const where = [];
+      const params = [];
+      if (status) {
+        where.push("status = ?");
+        params.push(status);
+      }
+      if (q) {
+        const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+        where.push("(title_pt LIKE ? OR title_en LIKE ? OR slug LIKE ?)");
+        params.push(like, like, like);
+      }
+      return rows(
+        `SELECT ${POST_COLUMNS} FROM blog_posts ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+        ORDER BY COALESCE(published_at, created_at) DESC, id DESC`,
+        params,
+      );
+    },
+
+    async setPostStatus(id, { status, published_at }) {
+      await rows("UPDATE blog_posts SET status = ?, published_at = ? WHERE id = ?", [status, published_at, id]);
     },
 
     async findPostById(id) {

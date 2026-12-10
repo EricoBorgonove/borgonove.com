@@ -1,6 +1,7 @@
 -- Blog and admin schema (MariaDB 10.5+ / MySQL 8).
 -- Idempotent: npm run db:migrate runs it on every deploy. It only creates
--- what is missing and never inserts or overwrites rows. Admin users are
+-- what is missing and never inserts or overwrites rows. Changes to tables
+-- that already exist are in MIGRATIONS (server/db.js). Admin users are
 -- created with npm run admin:create.
 
 CREATE TABLE IF NOT EXISTS admin_users (
@@ -25,7 +26,8 @@ CREATE TABLE IF NOT EXISTS blog_posts (
   content_pt LONGTEXT NOT NULL,
   content_en LONGTEXT NOT NULL,
   cover_image_url VARCHAR(600) NULL,
-  status ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
+  -- archived: hidden from the public blog, kept in the admin.
+  status ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'draft',
   published_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
