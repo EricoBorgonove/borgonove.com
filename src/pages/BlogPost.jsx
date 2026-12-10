@@ -1,29 +1,13 @@
 import { useContentTranslation } from "../hooks/useContentTranslation";
 import { usePageMeta } from "../seo/useSeo";
-import { PageTemplate, PageTitle, Panel } from "../components/ui/Patterns";
+import BlogPostView from "../components/blog/BlogPostView";
+import { pickLocalized } from "../utils/blogPost";
+import { PageTemplate, Panel } from "../components/ui/Patterns";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 const API_URL = `${import.meta.env.BASE_URL}api/blog/posts.php`;
-
-function pickLocalized(post, field, isEn) {
-  const ptValue = post?.[`${field}_pt`] || "";
-  const enValue = post?.[`${field}_en`] || "";
-  return isEn ? enValue || ptValue : ptValue || enValue;
-}
-
-function formatDate(value, locale) {
-  if (!value) return "";
-  const date = new Date(String(value).replace(" ", "T"));
-  if (Number.isNaN(date.getTime())) return "";
-
-  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "pt-BR", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  }).format(date);
-}
 
 async function parseJsonSafe(response) {
   const raw = await response.text();
@@ -41,7 +25,6 @@ export default function BlogPost() {
   const { slug } = useParams();
   const { i18n } = useTranslation();
   const isEn = i18n.resolvedLanguage?.startsWith("en");
-  const locale = isEn ? "en" : "pt";
 
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -117,12 +100,6 @@ export default function BlogPost() {
     };
   }, [slug, txt.genericError, txt.notFound]);
 
-  const content = pickLocalized(post, "content", isEn);
-  const paragraphs = content
-    .split(/\n{2,}/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
   return (
     <PageTemplate>
       <Link
@@ -141,27 +118,7 @@ export default function BlogPost() {
         </div>
       )}
 
-      {!loading && !error && post && (
-        <Panel as="article" layout="plain" className="mt-6">
-          <p className="text-xs uppercase tracking-[0.24em] text-cyan-300/90">
-            {uiText(formatDate(post.published_at || post.created_at, locale))}
-          </p>
-          <PageTitle className="text-white mt-4">
-            {pickLocalized(post, "title", isEn)}
-          </PageTitle>
-          {pickLocalized(post, "excerpt", isEn) && (
-            <p className="text-slate-300 text-lg mt-4 leading-relaxed">
-              {pickLocalized(post, "excerpt", isEn)}
-            </p>
-          )}
-
-          <div className="mt-8 space-y-5 text-slate-200 leading-relaxed">
-            {paragraphs.map((paragraph, index) => (
-              <p key={`${post.id}-paragraph-${index}`}>{paragraph}</p>
-            ))}
-          </div>
-        </Panel>
-      )}
+      {!loading && !error && post && <BlogPostView post={post} isEn={isEn} />}
     </PageTemplate>
   );
 }
