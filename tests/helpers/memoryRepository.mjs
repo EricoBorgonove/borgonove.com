@@ -98,10 +98,17 @@ export function createMemoryRepository({ clock }) {
     async findPublishedPostBySlug(slug, now) {
       return copy(posts.find((post) => post.slug === slug && isPublished(post, now)));
     },
-    async listAllPosts() {
-      return [...posts]
-        .sort((a, b) => (a.created_at === b.created_at ? b.id - a.id : a.created_at < b.created_at ? 1 : -1))
+    async listAllPosts({ status = null, q = "" } = {}) {
+      const term = q.toLowerCase();
+      return posts
+        .filter((post) => !status || post.status === status)
+        .filter((post) => !term || [post.title_pt, post.title_en, post.slug].some((value) => String(value ?? "").toLowerCase().includes(term)))
+        .sort(comparePublished)
         .map(copy);
+    },
+    async setPostStatus(id, { status, published_at }) {
+      const post = posts.find((item) => item.id === id);
+      if (post) Object.assign(post, { status, published_at, updated_at: clock() });
     },
     async findPostById(id) {
       return copy(posts.find((post) => post.id === id));

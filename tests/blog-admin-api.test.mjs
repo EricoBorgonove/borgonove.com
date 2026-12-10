@@ -14,7 +14,7 @@ import {
   verifyPassword,
 } from "../server/auth.js";
 import { readDbConfig, schemaStatements } from "../server/db.js";
-import { normalizePostInput, nowAt, parseDateTime, parseId, PostError, slugify } from "../server/posts.js";
+import { normalizePostInput, nowAt, parseDateTime, parseId, parseListFilters, PostError, slugify, statusChange } from "../server/posts.js";
 import { createMemoryRepository } from "./helpers/memoryRepository.mjs";
 
 const ORIGIN = "https://borgonove.tech";
@@ -95,19 +95,63 @@ describe("validação dos posts", () => {
     assert.equal(nowAt("+00:00", new Date(Date.UTC(2026, 0, 1, 0, 0, 0))), "2026-01-01 00:00:00");
   });
 
-  test("publicado sem data recebe agora; rascunho fica sem data", () => {
+  test("publicado sem data recebe agora; rascunho e arquivado guardam a data informada", () => {
     const published = normalizePostInput({ ...base, status: "published" }, { now });
     assert.equal(published.published_at, now);
     const draft = normalizePostInput({ ...base, status: "draft", published_at: "2026-12-01 10:00:00" }, { now });
     assert.equal(draft.status, "draft");
-    assert.equal(draft.published_at, null);
+    assert.equal(draft.published_at, "2026-12-01 10:00:00");
+    const archived = normalizePostInput({ ...base, status: "Archived", published_at: "2026-11-01 08:00" }, { now });
+    assert.deepEqual([archived.status, archived.published_at], ["archived", "2026-11-01 08:00:00"]);
+    assert.equal(normalizePostInput({ ...base, status: "draft" }, { now }).published_at, null);
     assert.equal(normalizePostInput(base, { now }).status, "draft");
+  });
+
+  test("rascunho pode ficar sem conteúdo; publicar exige conteúdo", () => {
+    assert.equal(normalizePostInput({ title_pt: "Só a ideia" }, { now }).content_pt, "");
+    assert.throws(
+      () => normalizePostInput({ title_pt: "x", status: "published" }, { now }),
+      (error) => error.code === "CONTEUDO_OBRIGATORIO" && error.field === "content_pt",
+    );
+  });
+
+  test("slug digitado é validado; vazio vem do título PT", () => {
+    assert.equal(normalizePostInput({ ...base, slug: "Meu-Slug-1" }, { now }).slug, "meu-slug-1");
+    assert.equal(normalizePostInput({ title_pt: "Olá, Mundo", title_en: "Hello" }, { now }).slugBase, "ola-mundo");
+    for (const slug of ["meu slug", "-x", "a--b", "acentuação", "x".repeat(181)]) {
+      assert.throws(
+        () => normalizePostInput({ ...base, slug }, { now }),
+        (error) => error.code === "SLUG_INVALIDO" && error.field === "slug",
+        slug,
+      );
+    }
+  });
+
+  test("mudança de status: publicar define a data se vazia, arquivar e voltar a rascunho mantêm", () => {
+    const draft = { title_pt: "T", content_pt: "C", status: "draft", published_at: null };
+    assert.deepEqual(statusChange(draft, "publish", { now }), { status: "published", published_at: now });
+    const dated = { ...draft, published_at: "2026-11-30 09:00:00" };
+    assert.deepEqual(statusChange(dated, "publish", { now }), { status: "published", published_at: "2026-11-30 09:00:00" });
+    assert.deepEqual(statusChange(dated, "archive", { now }), { status: "archived", published_at: "2026-11-30 09:00:00" });
+    assert.deepEqual(statusChange(dated, "draft", { now }), { status: "draft", published_at: "2026-11-30 09:00:00" });
+    assert.throws(() => statusChange({ ...draft, content_pt: "" }, "publish", { now }), { code: "CONTEUDO_OBRIGATORIO" });
+    for (const action of ["delete", "constructor", "", undefined, {}]) {
+      assert.throws(() => statusChange(draft, action, { now }), { code: "ACAO_INVALIDA" }, String(action));
+    }
+  });
+
+  test("filtros da lista: status válido ou todos, busca aparada e limitada", () => {
+    assert.deepEqual(parseListFilters({}), { status: null, q: "" });
+    assert.deepEqual(parseListFilters({ status: "all", q: "  React  " }), { status: null, q: "React" });
+    assert.deepEqual(parseListFilters({ status: "archived" }), { status: "archived", q: "" });
+    assert.equal(parseListFilters({ q: "x".repeat(500) }).q.length, 100);
+    assert.throws(() => parseListFilters({ status: "lixo" }), { code: "STATUS_INVALIDO" });
   });
 
   test("recusa campos inválidos com o código do erro", () => {
     const cases = [
       [{ content_pt: "x" }, "TITULO_OBRIGATORIO"],
-      [{ title_pt: "x" }, "CONTEUDO_OBRIGATORIO"],
+      [{ title_pt: "x", status: "published" }, "CONTEUDO_OBRIGATORIO"],
       [{ ...base, status: "apagado" }, "STATUS_INVALIDO"],
       [{ ...base, published_at: "31/12/2026" }, "DATA_INVALIDA"],
       [{ ...base, cover_image_url: "javascript:alert(1)" }, "CAPA_INVALIDA"],
@@ -406,7 +450,9 @@ describe("CRUD de posts no admin", () => {
   test("cria, lista, edita e apaga", async () => {
     const created = await call("POST", post());
     assert.equal(created.statusCode, 201);
-    assert.deepEqual(created.json(), { ok: true, id: 1 });
+    assert.equal(created.json().ok, true);
+    assert.equal(created.json().id, 1);
+    assert.equal(created.json().post.slug, "primeiro-post");
 
     const list = (await call("GET")).json();
     assert.equal(list.ok, true);
@@ -421,11 +467,18 @@ describe("CRUD de posts no admin", () => {
     }
 
     const updated = await call("PUT", post({ id: 1, title_pt: "Título novo", slug: "", status: "draft" }));
-    assert.deepEqual(updated.json(), { ok: true, id: 1 });
+    assert.equal(updated.json().id, 1);
+    assert.equal(updated.json().post.title_pt, "Título novo");
     const [edited] = (await call("GET")).json().posts;
     assert.equal(edited.slug, "titulo-novo");
     assert.equal(edited.status, "draft");
-    assert.equal(edited.published_at, null);
+    // The draft keeps the date it was given.
+    assert.equal(edited.published_at, "2026-12-07 10:00:00");
+
+    const one = await call("GET", undefined, { url: "/api/admin/blog/posts.php?id=1" });
+    assert.equal(one.json().post.title_pt, "Título novo");
+    assert.equal((await call("GET", undefined, { url: "/api/admin/blog/posts.php?id=99" })).statusCode, 404);
+    assert.equal((await call("GET", undefined, { url: "/api/admin/blog/posts.php?id=abc" })).json().error, "ID_INVALIDO");
 
     const patched = await call("PATCH", post({ id: "1", slug: "titulo-novo" }));
     assert.equal(patched.statusCode, 200);
@@ -437,34 +490,44 @@ describe("CRUD de posts no admin", () => {
     assert.deepEqual(again.json(), { ok: true, deleted: false });
   });
 
-  test("slug repetido ganha sufixo -2, -3", async () => {
+  test("slug gerado ganha sufixo -2, -3; slug digitado repetido é recusado", async () => {
     await call("POST", post());
     await call("POST", post());
-    await call("POST", post({ slug: "Primeiro Post" }));
+    await call("POST", post());
     assert.deepEqual(
       harness.repository.posts.map((item) => item.slug),
       ["primeiro-post", "primeiro-post-2", "primeiro-post-3"],
     );
+
+    const clash = await call("POST", post({ slug: "primeiro-post-2" }));
+    assert.equal(clash.statusCode, 409);
+    assert.deepEqual(clash.json(), { ok: false, error: "SLUG_EM_USO", field: "slug" });
+    const clashOnEdit = await call("PUT", post({ id: 1, slug: "primeiro-post-3" }));
+    assert.equal(clashOnEdit.statusCode, 409);
+    assert.equal(harness.repository.posts.length, 3);
+
     // Editing keeps the post's own slug.
-    await call("PUT", post({ id: 2, slug: "primeiro-post-2" }));
+    const same = await call("PUT", post({ id: 2, slug: "primeiro-post-2" }));
+    assert.equal(same.statusCode, 200);
     assert.equal(harness.repository.posts[1].slug, "primeiro-post-2");
   });
 
   test("erros de validação e de id", async () => {
     const cases = [
-      ["POST", post({ title_pt: "", title_en: "" }), 400, "TITULO_OBRIGATORIO"],
-      ["POST", post({ content_pt: " ", content_en: "" }), 400, "CONTEUDO_OBRIGATORIO"],
-      ["POST", post({ status: "arquivado" }), 400, "STATUS_INVALIDO"],
-      ["POST", post({ published_at: "amanhã" }), 400, "DATA_INVALIDA"],
-      ["POST", post({ cover_image_url: "data:text/html,oi" }), 400, "CAPA_INVALIDA"],
+      ["POST", post({ title_pt: "", title_en: "" }), 400, "TITULO_OBRIGATORIO", "title_pt"],
+      ["POST", post({ content_pt: " ", content_en: "" }), 400, "CONTEUDO_OBRIGATORIO", "content_pt"],
+      ["POST", post({ status: "arquivado" }), 400, "STATUS_INVALIDO", "status"],
+      ["POST", post({ published_at: "amanhã" }), 400, "DATA_INVALIDA", "published_at"],
+      ["POST", post({ cover_image_url: "data:text/html,oi" }), 400, "CAPA_INVALIDA", "cover_image_url"],
+      ["POST", post({ slug: "com espaço" }), 400, "SLUG_INVALIDO", "slug"],
       ["PUT", post(), 400, "ID_INVALIDO"],
       ["PUT", post({ id: 99 }), 404, "POST_NAO_ENCONTRADO"],
       ["DELETE", undefined, 400, "ID_INVALIDO"],
     ];
-    for (const [method, body, status, code] of cases) {
+    for (const [method, body, status, code, field] of cases) {
       const response = await call(method, body);
       assert.equal(response.statusCode, status, code);
-      assert.deepEqual(response.json(), { ok: false, error: code });
+      assert.deepEqual(response.json(), field ? { ok: false, error: code, field } : { ok: false, error: code });
     }
   });
 
@@ -590,5 +653,122 @@ describe("blog público", () => {
       assert.match(missing.body, /noindex, nofollow/);
       assert.match(missing.body, /<div id="root">/);
     }
+  });
+});
+
+describe("status dos posts: rascunho, publicado e arquivado", () => {
+  let harness;
+  let app;
+  let auth;
+  let dist;
+
+  before(() => {
+    dist = fs.mkdtempSync(path.join(os.tmpdir(), "blog-status-"));
+    fs.writeFileSync(path.join(dist, "index.html"), "<html><head><!-- seo:start --><title>x</title><!-- seo:end --></head></html>");
+  });
+
+  after(() => fs.rmSync(dist, { recursive: true, force: true }));
+
+  const admin = (method, url, body, extra = {}) =>
+    request(app, { method, url, body, cookie: auth.cookie, csrf: auth.body.csrfToken, ...extra });
+  const setStatus = (id, action, extra) => admin("POST", "/api/admin/blog/status.php", { id, action }, extra);
+
+  beforeEach(async () => {
+    harness = createHarness({ dist });
+    harness.repository.addUser({ username: "admin", passwordHash: FAST_HASH });
+    const add = (slug, fields) =>
+      harness.repository.addPost({ slug, title_pt: `Título ${slug}`, title_en: `Title ${slug}`, content_pt: "Texto", content_en: "Text", ...fields });
+    add("rascunho-react", { status: "draft", created_at: "2026-12-06 10:00:00" });
+    add("publicado-node", { status: "published", published_at: "2026-12-01 09:00:00" });
+    add("arquivado-php", { status: "archived", published_at: "2026-10-01 09:00:00", title_en: "Old PHP API" });
+    add("sem-conteudo", { status: "draft", content_pt: "", content_en: "", created_at: "2026-12-05 10:00:00" });
+    app = await harness.appPromise;
+    auth = await login(app);
+  });
+
+  test("lista do admin traz todos, mais recentes primeiro, e filtra por status e busca", async () => {
+    const list = async (query = "") => (await admin("GET", `/api/admin/blog/posts.php${query}`)).json().posts.map((post) => post.slug);
+    assert.deepEqual(await list(), ["rascunho-react", "sem-conteudo", "publicado-node", "arquivado-php"]);
+    assert.deepEqual(await list("?status=archived"), ["arquivado-php"]);
+    assert.deepEqual(await list("?status=draft"), ["rascunho-react", "sem-conteudo"]);
+    assert.deepEqual(await list("?status=all"), await list());
+    assert.deepEqual(await list("?q=NODE"), ["publicado-node"]);
+    assert.deepEqual(await list("?q=old%20php"), ["arquivado-php"]);
+    assert.deepEqual(await list("?status=published&q=react"), []);
+    assert.deepEqual(await list("?q=%25"), []);
+    const invalid = await admin("GET", "/api/admin/blog/posts.php?status=lixo");
+    assert.equal(invalid.statusCode, 400);
+    assert.equal(invalid.json().error, "STATUS_INVALIDO");
+  });
+
+  test("publicar define a data como agora quando vazia e o post aparece no site", async () => {
+    const response = await setStatus(1, "publish");
+    assert.equal(response.statusCode, 200);
+    const { post } = response.json();
+    assert.equal(post.status, "published");
+    // 15:00 UTC is 12:00 in Brasília.
+    assert.equal(post.published_at, "2026-12-07 12:00:00");
+    assert.equal((await request(app, { url: "/api/blog/posts.php?slug=rascunho-react" })).statusCode, 200);
+    assert.match((await request(app, { url: "/sitemap-blog.xml" })).body, /rascunho-react/);
+  });
+
+  test("arquivar tira o post do site, da API pública e do sitemap, mas não do admin", async () => {
+    const archived = await setStatus(2, "archive");
+    assert.equal(archived.json().post.status, "archived");
+    assert.equal(archived.json().post.published_at, "2026-12-01 09:00:00");
+
+    const publicList = (await request(app, { url: "/api/blog/posts.php" })).json().posts;
+    assert.deepEqual(publicList, []);
+    assert.equal((await request(app, { url: "/api/blog/posts.php?slug=publicado-node" })).statusCode, 404);
+    assert.doesNotMatch((await request(app, { url: "/sitemap-blog.xml" })).body, /<url>/);
+    const page = await request(app, { url: "/blog/publicado-node" });
+    assert.equal(page.statusCode, 404);
+    assert.match(page.body, /noindex/);
+    assert.equal((await request(app, { url: "/blog/arquivado-php" })).statusCode, 404);
+
+    const adminList = (await admin("GET", "/api/admin/blog/posts.php?status=archived")).json().posts;
+    assert.deepEqual(adminList.map((post) => post.slug), ["publicado-node", "arquivado-php"]);
+  });
+
+  test("voltar a rascunho vale para publicado e arquivado", async () => {
+    assert.equal((await setStatus(2, "draft")).json().post.status, "draft");
+    assert.equal((await setStatus(3, "draft")).json().post.status, "draft");
+    assert.equal((await setStatus(3, "publish")).json().post.published_at, "2026-10-01 09:00:00");
+  });
+
+  test("publicar sem conteúdo é recusado com o campo do erro", async () => {
+    const response = await setStatus(4, "publish");
+    assert.equal(response.statusCode, 400);
+    assert.deepEqual(response.json(), { ok: false, error: "CONTEUDO_OBRIGATORIO", field: "content_pt" });
+    assert.equal(harness.repository.posts[3].status, "draft");
+    assert.equal((await setStatus(4, "archive")).statusCode, 200);
+  });
+
+  test("ação, id e método inválidos", async () => {
+    assert.equal((await setStatus(1, "apagar")).json().error, "ACAO_INVALIDA");
+    assert.equal((await setStatus("x", "publish")).json().error, "ID_INVALIDO");
+    assert.equal((await setStatus(99, "publish")).statusCode, 404);
+    for (const method of ["GET", "PUT", "DELETE"]) {
+      const response = await admin(method, "/api/admin/blog/status.php?id=1&action=publish");
+      assert.equal(response.statusCode, 405, method);
+    }
+    assert.equal(harness.repository.posts[0].status, "draft");
+  });
+
+  test("mudança de status exige sessão, origem do site e token CSRF", async () => {
+    const anonymous = await request(app, { method: "POST", url: "/api/admin/blog/status.php", body: { id: 1, action: "publish" } });
+    assert.equal(anonymous.statusCode, 401);
+    assert.equal((await setStatus(1, "publish", { csrf: null })).json().error, "CSRF_INVALIDO");
+    assert.equal((await setStatus(1, "publish", { origin: "https://evil.example" })).json().error, "ORIGEM_INVALIDA");
+    assert.equal(harness.repository.posts[0].status, "draft");
+  });
+
+  test("criar como arquivado e salvar rascunho sem conteúdo", async () => {
+    const created = await admin("POST", "/api/admin/blog/posts.php", { title_pt: "Ideia", status: "draft" });
+    assert.equal(created.statusCode, 201);
+    assert.equal(created.json().post.slug, "ideia");
+    const archived = await admin("POST", "/api/admin/blog/posts.php", { title_pt: "Velho", content_pt: "x", status: "archived" });
+    assert.equal(archived.json().post.status, "archived");
+    assert.equal((await request(app, { url: "/api/blog/posts.php?slug=velho" })).statusCode, 404);
   });
 });
