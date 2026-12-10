@@ -8,6 +8,7 @@ import Home from "./pages/Home";
 const LaboratorioUi = lazy(() => import("./pages/LaboratorioUi"));
 const AdminArea = lazy(() => import("./pages/AdminArea"));
 const AdminBlog = lazy(() => import("./pages/AdminBlog"));
+const AdminBlogEditor = lazy(() => import("./pages/AdminBlogEditor"));
 const AdminLogin = lazy(() => import("./pages/AdminLogin"));
 const AdminTechPlayDisciplina = lazy(() => import("./pages/AdminTechPlayDisciplina"));
 const AdminTechPlayDisciplinas = lazy(() => import("./pages/AdminTechPlayDisciplinas"));
@@ -126,6 +127,23 @@ export default function App() {
             element={
               <RequireAdmin>
                 <AdminBlog />
+              </RequireAdmin>
+            }
+          />
+          {/* Different keys: saving a new post moves to its edit URL with a fresh editor. */}
+          <Route
+            path="/admin/blog/novo"
+            element={
+              <RequireAdmin>
+                <AdminBlogEditor key="new" />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/admin/blog/:id/editar"
+            element={
+              <RequireAdmin>
+                <AdminBlogEditor key="edit" />
               </RequireAdmin>
             }
           />
