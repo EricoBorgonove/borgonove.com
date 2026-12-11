@@ -8,7 +8,7 @@ import {
   SESSION_COOKIE_PATH,
   verifyPassword,
 } from "../auth.js";
-import { normalizePostInput, parseId, PostError, uniqueSlug } from "../posts.js";
+import { normalizePostInput, parseId, parseListFilters, PostError, statusChange, uniqueSlug } from "../posts.js";
 import { isAllowedOrigin } from "../security.js";
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -20,8 +20,8 @@ function wait(ms) {
   return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 }
 
-function fail(reply, status, error) {
-  return reply.code(status).send({ ok: false, error });
+function fail(reply, status, error, field) {
+  return reply.code(status).send(field ? { ok: false, error, field } : { ok: false, error });
 }
 
 /**
@@ -160,32 +160,70 @@ export default async function adminRoutes(app, options) {
     }
   });
 
-  async function savePost(request, reply, id) {
-    const post = normalizePostInput(request.body, { now: dbNow() });
-    const { slugBase, ...columns } = post;
-    columns.slug = await uniqueSlug(slugBase, (slug, exceptId) => repository.slugTaken(slug, exceptId), id ?? 0);
-    if (id) {
-      await repository.updatePost(id, columns);
-      return reply.send({ ok: true, id });
+  // Every admin blog route: session first, then, for changes, the origin
+  // and the CSRF token. Returns the session, or null once it has answered.
+  async function guard(request, reply) {
+    const session = await sessions.read(request.cookies[SESSION_COOKIE]);
+    if (!session) {
+      fail(reply, 401, "ADMIN_NAO_AUTENTICADO");
+      return null;
     }
-    const newId = await repository.insertPost(columns);
-    return reply.code(201).send({ ok: true, id: Number(newId) });
+    if (MUTATING.has(request.method)) {
+      if (!originOk(request)) {
+        fail(reply, 403, "ORIGEM_INVALIDA");
+        return null;
+      }
+      if (!csrfOk(request, session)) {
+        fail(reply, 403, "CSRF_INVALIDO");
+        return null;
+      }
+    }
+    return session;
   }
 
+  function failPost(request, reply, error) {
+    if (error instanceof PostError) return fail(reply, error.status, error.code, error.field);
+    if (error?.code === "ER_DUP_ENTRY") return fail(reply, 409, "SLUG_EM_USO", "slug");
+    logError(request, error, "Falha no admin do blog");
+    return fail(reply, 500, "BLOG_ADMIN_ERRO");
+  }
+
+  async function savePost(request, reply, id) {
+    const { slugBase, ...columns } = normalizePostInput(request.body, { now: dbNow() });
+    const isTaken = (slug, exceptId) => repository.slugTaken(slug, exceptId);
+    if (columns.slug) {
+      // A typed slug is kept as is, so a clash is reported instead of renamed.
+      if (await isTaken(columns.slug, id ?? 0)) throw new PostError("SLUG_EM_USO", 409, "slug");
+    } else {
+      columns.slug = await uniqueSlug(slugBase, isTaken, id ?? 0);
+    }
+    if (id) {
+      await repository.updatePost(id, columns);
+      return reply.send({ ok: true, id, post: await repository.findPostById(id) });
+    }
+    const newId = Number(await repository.insertPost(columns));
+    return reply.code(201).send({ ok: true, id: newId, post: await repository.findPostById(newId) });
+  }
+
+  /**
+   * GET: list (?status=draft|published|archived, ?q=title or slug) or one
+   * post (?id=). POST creates, PUT/PATCH update, DELETE removes (?id=).
+   */
   app.all("/api/admin/blog/posts.php", { bodyLimit: POST_BODY_LIMIT }, async (request, reply) => {
     try {
-      const session = await sessions.read(request.cookies[SESSION_COOKIE]);
-      if (!session) return fail(reply, 401, "ADMIN_NAO_AUTENTICADO");
-
       const { method } = request;
       if (method !== "GET" && !MUTATING.has(method)) return fail(reply, 405, "METHOD_NOT_ALLOWED");
-      if (MUTATING.has(method)) {
-        if (!originOk(request)) return fail(reply, 403, "ORIGEM_INVALIDA");
-        if (!csrfOk(request, session)) return fail(reply, 403, "CSRF_INVALIDO");
-      }
+      if (!(await guard(request, reply))) return reply;
 
       if (method === "GET") {
-        return reply.send({ ok: true, posts: await repository.listAllPosts() });
+        if (request.query?.id !== undefined) {
+          const id = parseId(request.query.id);
+          if (!id) return fail(reply, 400, "ID_INVALIDO");
+          const post = await repository.findPostById(id);
+          if (!post) return fail(reply, 404, "POST_NAO_ENCONTRADO");
+          return reply.send({ ok: true, post });
+        }
+        return reply.send({ ok: true, posts: await repository.listAllPosts(parseListFilters(request.query)) });
       }
 
       if (method === "POST") return await savePost(request, reply, null);
@@ -201,10 +239,30 @@ export default async function adminRoutes(app, options) {
       if (!id) return fail(reply, 400, "ID_INVALIDO");
       return reply.send({ ok: true, deleted: await repository.deletePost(id) });
     } catch (error) {
-      if (error instanceof PostError) return fail(reply, error.status, error.code);
-      if (error?.code === "ER_DUP_ENTRY") return fail(reply, 409, "SLUG_EM_USO");
-      logError(request, error, "Falha no admin do blog");
-      return fail(reply, 500, "BLOG_ADMIN_ERRO");
+      return failPost(request, reply, error);
+    }
+  });
+
+  /**
+   * POST { id, action: "publish" | "archive" | "draft" }. Publishing sets
+   * the date to now when it is empty. Only POST: a link can never change a
+   * post.
+   */
+  app.all("/api/admin/blog/status.php", async (request, reply) => {
+    try {
+      if (request.method !== "POST") return fail(reply, 405, "METHOD_NOT_ALLOWED");
+      if (!(await guard(request, reply))) return reply;
+
+      const id = parseId(request.body?.id);
+      if (!id) return fail(reply, 400, "ID_INVALIDO");
+      const post = await repository.findPostById(id);
+      if (!post) return fail(reply, 404, "POST_NAO_ENCONTRADO");
+
+      const change = statusChange(post, request.body?.action, { now: dbNow() });
+      await repository.setPostStatus(id, change);
+      return reply.send({ ok: true, post: await repository.findPostById(id) });
+    } catch (error) {
+      return failPost(request, reply, error);
     }
   });
 }

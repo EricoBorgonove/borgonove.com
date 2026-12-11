@@ -1,468 +1,313 @@
-import { useContentTranslation } from "../hooks/useContentTranslation";
-import { Button, Input, PageDescription, PageHeader, PageTemplate, PageTitle, Panel, Select, Textarea } from "../components/ui/Patterns";
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useAdminAuth } from "../hooks/useAdminAuth";
+import "../components/blog/adminBlog.css";
+import Dialog from "../components/ui/Dialog";
+import { Button, Input, Notice, PageDescription, PageHeader, PageTemplate, PageTitle, Panel, Select } from "../components/ui/Patterns";
+import { useAdminBlogApi } from "../hooks/useAdminBlogApi";
+import { formatPostDate } from "../utils/blogPost";
+import { adminBlogText, statusLabel } from "./adminBlogText";
 
-const API_URL = `${import.meta.env.BASE_URL}api/admin/blog/posts.php`;
+const SHORT_DATE = { dateStyle: "short", timeStyle: "short" };
+const SEARCH_DELAY_MS = 300;
 
-const EMPTY_FORM = {
-  id: null,
-  slug: "",
-  title_pt: "",
-  title_en: "",
-  excerpt_pt: "",
-  excerpt_en: "",
-  content_pt: "",
-  content_en: "",
-  cover_image_url: "",
-  status: "draft",
-  published_at: "",
-};
-
-function toLocalDatetime(value) {
-  if (!value) return "";
-  const normalized = String(value).replace(" ", "T");
-  return normalized.slice(0, 16);
+function StatusBadge({ status, txt }) {
+  return <span className={`admin-blog-badge admin-blog-badge--${status}`}>{statusLabel(txt, status)}</span>;
 }
 
-function fromLocalDatetime(value) {
-  if (!value) return null;
-  return `${value.replace("T", " ")}:00`;
+function postTitle(post) {
+  return post.title_pt || post.title_en || post.slug;
 }
 
-async function parseJsonSafe(response) {
-  const raw = await response.text();
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return {};
-  }
+/** The buttons of one post, used by both the table row and the card. */
+function PostActions({ post, txt, busy, onStatus, onDelete }) {
+  return (
+    <div className="admin-blog-actions" role="group" aria-label={txt.actionsFor(postTitle(post))}>
+      <Link className="admin-blog-action" to={`/admin/blog/${post.id}/editar`}>
+        {txt.edit}
+      </Link>
+      {post.status !== "published" && (
+        <button type="button" className="admin-blog-action" disabled={busy} onClick={() => onStatus(post, "publish")}>
+          {txt.publish}
+        </button>
+      )}
+      {post.status === "published" && (
+        <button type="button" className="admin-blog-action" disabled={busy} onClick={() => onStatus(post, "archive")}>
+          {txt.archive}
+        </button>
+      )}
+      {post.status !== "draft" && (
+        <button type="button" className="admin-blog-action" disabled={busy} onClick={() => onStatus(post, "draft")}>
+          {txt.toDraft}
+        </button>
+      )}
+      {post.status === "published" && (
+        <a className="admin-blog-action" href={`/blog/${post.slug}`} target="_blank" rel="noopener noreferrer">
+          {txt.view}
+          <span className="sr-only"> {txt.newTab}</span>
+        </a>
+      )}
+      <button type="button" className="admin-blog-action admin-blog-action--danger" disabled={busy} onClick={() => onDelete(post)}>
+        {txt.delete}
+      </button>
+    </div>
+  );
 }
 
+/**
+ * /admin/blog: every post, newest first, with status filter, search and the
+ * actions of each post. Changes update the list in place.
+ */
 export default function AdminBlog() {
-  const { text: uiText, message: uiMessage } = useContentTranslation();
-
   const { i18n } = useTranslation();
-  const navigate = useNavigate();
-  const { csrfToken } = useAdminAuth();
   const isEn = i18n.resolvedLanguage?.startsWith("en");
+  const txt = adminBlogText(isEn);
+  const api = useAdminBlogApi();
 
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [notice, setNotice] = useState("");
+  const [status, setStatus] = useState("all");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [reloads, setReloads] = useState(0);
+  // What was loaded and for which filters; "loading" is derived from it.
+  const [loaded, setLoaded] = useState({ key: null, posts: [], error: false });
+  const [feedback, setFeedback] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [toDelete, setToDelete] = useState(null);
+  const feedbackRef = useRef(null);
 
-  const txt = isEn
-    ? {
-        breadcrumbAdmin: "Admin panel",
-        breadcrumbBlog: "Blog",
-        title: "Blog editor",
-        description: "Create, update, publish, and remove blog posts.",
-        listTitle: "Registered posts",
-        listEmpty: "No posts yet.",
-        listLoading: "Loading posts...",
-        newPost: "New post",
-        edit: "Edit",
-        delete: "Delete",
-        save: "Save post",
-        saving: "Saving...",
-        formTitlePt: "Title (PT)",
-        formTitleEn: "Title (EN)",
-        formSlug: "Slug",
-        formExcerptPt: "Excerpt (PT)",
-        formExcerptEn: "Excerpt (EN)",
-        formContentPt: "Content (PT)",
-        formContentEn: "Content (EN)",
-        formCover: "Cover image URL",
-        formStatus: "Status",
-        formPublishedAt: "Publish date",
-        statusDraft: "Draft",
-        statusPublished: "Published",
-        loadError: "Failed to load posts.",
-        saveError: "Failed to save post.",
-        deleteError: "Failed to remove post.",
-        saveSuccess: "Post saved successfully.",
-        deleteSuccess: "Post removed successfully.",
-      }
-    : {
-        breadcrumbAdmin: "Painel administrativo",
-        breadcrumbBlog: "Blog",
-        title: "Editor do blog",
-        description: "Crie, atualize, publique e remova posts do blog.",
-        listTitle: "Posts cadastrados",
-        listEmpty: "Nenhum post cadastrado.",
-        listLoading: "Carregando posts...",
-        newPost: "Novo post",
-        edit: "Editar",
-        delete: "Excluir",
-        save: "Salvar post",
-        saving: "Salvando...",
-        formTitlePt: "Titulo (PT)",
-        formTitleEn: "Titulo (EN)",
-        formSlug: "Slug",
-        formExcerptPt: "Resumo (PT)",
-        formExcerptEn: "Resumo (EN)",
-        formContentPt: "Conteudo (PT)",
-        formContentEn: "Conteudo (EN)",
-        formCover: "URL da imagem de capa",
-        formStatus: "Status",
-        formPublishedAt: "Data de publicacao",
-        statusDraft: "Rascunho",
-        statusPublished: "Publicado",
-        loadError: "Nao foi possivel carregar os posts.",
-        saveError: "Nao foi possivel salvar o post.",
-        deleteError: "Nao foi possivel remover o post.",
-        saveSuccess: "Post salvo com sucesso.",
-        deleteSuccess: "Post removido com sucesso.",
-      };
-
+  // The search goes to the server once the admin stops typing.
   useEffect(() => {
-    loadPosts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const timer = setTimeout(() => setQuery(search.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  async function loadPosts() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response = await fetch(API_URL, {
-        method: "GET",
-        credentials: "same-origin",
-      });
-      const data = await parseJsonSafe(response);
-
-      if (response.status === 401) {
-        navigate("/admin/login", { replace: true });
-        return;
-      }
-
-      if (!response.ok || !data?.ok) {
-        throw new Error(txt.loadError);
-      }
-
-      setPosts(Array.isArray(data.posts) ? data.posts : []);
-    } catch {
-      setError(txt.loadError);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function editPost(post) {
-    setForm({
-      id: post.id,
-      slug: post.slug || "",
-      title_pt: post.title_pt || "",
-      title_en: post.title_en || "",
-      excerpt_pt: post.excerpt_pt || "",
-      excerpt_en: post.excerpt_en || "",
-      content_pt: post.content_pt || "",
-      content_en: post.content_en || "",
-      cover_image_url: post.cover_image_url || "",
-      status: post.status || "draft",
-      published_at: toLocalDatetime(post.published_at),
+  const key = `${status}|${query}|${reloads}`;
+  useEffect(() => {
+    let active = true;
+    api.listPosts({ status, q: query }).then((result) => {
+      // Only the latest request counts (filters can change quickly).
+      if (!active || result.status === 401) return;
+      setLoaded({ key, posts: result.ok && Array.isArray(result.data.posts) ? result.data.posts : [], error: !result.ok });
     });
-    setNotice("");
-    setError("");
+    return () => {
+      active = false;
+    };
+  }, [api, status, query, key]);
+
+  const loading = loaded.key !== key;
+  const loadError = !loading && loaded.error;
+  const posts = loaded.posts;
+  const setPosts = useCallback((update) => setLoaded((current) => ({ ...current, posts: update(current.posts) })), []);
+
+  function announce(tone, message) {
+    setFeedback({ tone, message });
+    requestAnimationFrame(() => feedbackRef.current?.focus());
   }
 
-  function resetForm() {
-    setForm(EMPTY_FORM);
-    setNotice("");
-    setError("");
-  }
-
-  async function savePost(event) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setNotice("");
-
-    try {
-      const payload = {
-        ...form,
-        published_at: fromLocalDatetime(form.published_at),
-      };
-
-      const method = payload.id ? "PUT" : "POST";
-      const response = await fetch(API_URL, {
-        method,
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": csrfToken,
-        },
-        body: JSON.stringify(payload),
-      });
-      const data = await parseJsonSafe(response);
-
-      if (response.status === 401) {
-        navigate("/admin/login", { replace: true });
-        return;
-      }
-
-      if (!response.ok || !data?.ok) {
-        throw new Error(txt.saveError);
-      }
-
-      // resetForm clears the notice, so the success message comes after it.
-      resetForm();
-      setNotice(txt.saveSuccess);
-      await loadPosts();
-    } catch {
-      setError(txt.saveError);
-    } finally {
-      setSaving(false);
+  async function changeStatus(post, action) {
+    setBusyId(post.id);
+    const result = await api.setStatus(post.id, action);
+    setBusyId(null);
+    if (!result.ok) {
+      announce("error", txt.errors[result.data?.error] ?? txt.actionError);
+      return;
     }
+    const updated = result.data.post;
+    // Leaves the list when it no longer matches the status filter.
+    setPosts((current) =>
+      status !== "all" && updated.status !== status
+        ? current.filter((item) => item.id !== updated.id)
+        : current.map((item) => (item.id === updated.id ? updated : item)),
+    );
+    const message = { publish: txt.published, archive: txt.archived, draft: txt.drafted }[action];
+    announce("info", message(postTitle(updated)));
   }
 
-  async function removePost(id) {
-    if (!id) return;
-    setSaving(true);
-    setError("");
-    setNotice("");
-
-    try {
-      const response = await fetch(`${API_URL}?id=${id}`, {
-        method: "DELETE",
-        credentials: "same-origin",
-        headers: { "X-CSRF-Token": csrfToken },
-      });
-      const data = await parseJsonSafe(response);
-
-      if (response.status === 401) {
-        navigate("/admin/login", { replace: true });
-        return;
-      }
-
-      if (!response.ok || !data?.ok) {
-        throw new Error(txt.deleteError);
-      }
-
-      if (form.id === id) {
-        resetForm();
-      }
-      setNotice(txt.deleteSuccess);
-      await loadPosts();
-    } catch {
-      setError(txt.deleteError);
-    } finally {
-      setSaving(false);
+  async function confirmDelete() {
+    const post = toDelete;
+    setToDelete(null);
+    setBusyId(post.id);
+    const result = await api.deletePost(post.id);
+    setBusyId(null);
+    if (!result.ok) {
+      announce("error", txt.errors[result.data?.error] ?? txt.actionError);
+      return;
     }
+    setPosts((current) => current.filter((item) => item.id !== post.id));
+    announce("info", txt.deleted(postTitle(post)));
   }
+
+  const filtered = status !== "all" || query !== "";
+  const actionProps = { txt, onStatus: changeStatus, onDelete: setToDelete };
+  const date = (value) => (value ? formatPostDate(value, isEn, SHORT_DATE) : txt.noDate);
 
   return (
     <PageTemplate width="wide">
-      <div className="mb-6 text-sm text-slate-400 flex flex-wrap gap-2">
+      <nav aria-label={isEn ? "Breadcrumb" : "Navegação estrutural"} className="mb-6 text-sm text-slate-400 flex flex-wrap gap-2">
         <Link to="/admin" className="hover:text-cyan-200 transition">
-          {uiText(txt.breadcrumbAdmin)}
+          {txt.breadcrumbAdmin}
         </Link>
-        <span>/</span>
-        <span className="text-cyan-300">{uiText(txt.breadcrumbBlog)}</span>
+        <span aria-hidden="true">/</span>
+        <span className="text-cyan-300" aria-current="page">
+          {txt.breadcrumbBlog}
+        </span>
+      </nav>
+
+      <div className="admin-blog-editor-header">
+        <PageHeader className="mb-0">
+          <PageTitle className="text-white">{txt.listTitle}</PageTitle>
+          <PageDescription className="mt-3">{txt.listDescription}</PageDescription>
+        </PageHeader>
+        <Button to="/admin/blog/novo" variant="primary">
+          {txt.newPost}
+        </Button>
       </div>
 
-      <Panel as="div" layout="plain">
-        <PageHeader><PageTitle className="text-white">{uiText(txt.title)}</PageTitle>
-        <PageDescription className="mt-3">{uiText(txt.description)}</PageDescription></PageHeader>
+      <div ref={feedbackRef} tabIndex={-1} className="mb-6 outline-none">
+        {feedback && <Notice tone={feedback.tone}>{feedback.message}</Notice>}
+      </div>
 
-        {error && (
-          <p className="mt-5 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-            {uiMessage(error)}
-          </p>
+      <Panel as="section" layout="plain" aria-labelledby="admin-blog-list-heading">
+        <h2 id="admin-blog-list-heading" className="sr-only">
+          {txt.listTitle}
+        </h2>
+        <div className="admin-blog-toolbar mb-6">
+          <div className="ui-field">
+            <label htmlFor="admin-blog-status">{txt.filterLabel}</label>
+            <Select id="admin-blog-status" value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="all">{txt.statusAll}</option>
+              <option value="draft">{txt.statusDraft}</option>
+              <option value="published">{txt.statusPublished}</option>
+              <option value="archived">{txt.statusArchived}</option>
+            </Select>
+          </div>
+          <div className="ui-field admin-blog-search">
+            <label htmlFor="admin-blog-search">{txt.searchLabel}</label>
+            <Input
+              id="admin-blog-search"
+              type="search"
+              value={search}
+              placeholder={txt.searchPlaceholder}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          {!loading && !loadError && (
+            <p className="admin-blog-count" aria-live="polite">
+              {txt.count(posts.length)}
+            </p>
+          )}
+        </div>
+
+        {loading && <p className="text-sm text-slate-400">{txt.loading}</p>}
+
+        {!loading && loadError && (
+          <div className="grid gap-3 justify-items-start">
+            <Notice tone="error">{txt.loadError}</Notice>
+            <Button variant="secondary" onClick={() => setReloads((count) => count + 1)}>
+              {txt.retry}
+            </Button>
+          </div>
         )}
 
-        {notice && (
-          <p className="mt-5 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-            {uiMessage(notice)}
-          </p>
+        {!loading && !loadError && posts.length === 0 && (
+          <div className="ui-empty">
+            <h3>{filtered ? txt.noResultsTitle : txt.emptyTitle}</h3>
+            <p className="ui-muted">{filtered ? txt.noResultsDescription : txt.emptyDescription}</p>
+            {!filtered && (
+              <Button to="/admin/blog/novo" variant="primary">
+                {txt.newPost}
+              </Button>
+            )}
+          </div>
         )}
 
-        <div className="mt-8 grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-          <Panel as="aside" layout="plain">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-cyan-300">{uiText(txt.listTitle)}</h2>
-              <Button variant="secondary"
-                type="button"
-                onClick={resetForm}
-                className="border border-cyan-400/30 text-cyan-300 transition hover:border-cyan-300"
-              >
-                {uiText(txt.newPost)}
+        {!loading && !loadError && posts.length > 0 && (
+          <>
+            <div className="admin-blog-table-wrap ui-table-container">
+              <table className="admin-blog-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{txt.colTitle}</th>
+                    <th scope="col">{txt.colSlug}</th>
+                    <th scope="col">{txt.colStatus}</th>
+                    <th scope="col">{txt.colPublishedAt}</th>
+                    <th scope="col">{txt.colUpdatedAt}</th>
+                    <th scope="col">{txt.colActions}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {posts.map((post) => (
+                    <tr key={post.id} data-post-id={post.id}>
+                      <td>
+                        <div className="admin-blog-title">{post.title_pt || post.title_en}</div>
+                        {post.title_en && post.title_pt && (
+                          <div className="admin-blog-subtitle" lang="en">
+                            {post.title_en}
+                          </div>
+                        )}
+                      </td>
+                      <td className="admin-blog-slug">{post.slug}</td>
+                      <td>
+                        <StatusBadge status={post.status} txt={txt} />
+                      </td>
+                      <td className="admin-blog-date">{date(post.published_at)}</td>
+                      <td className="admin-blog-date">{date(post.updated_at)}</td>
+                      <td>
+                        <PostActions post={post} busy={busyId === post.id} {...actionProps} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="admin-blog-cards">
+              {posts.map((post) => (
+                <li key={post.id} className="admin-blog-card" data-post-id={post.id}>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="admin-blog-title">{post.title_pt || post.title_en}</h3>
+                      {post.title_en && post.title_pt && (
+                        <p className="admin-blog-subtitle" lang="en">
+                          {post.title_en}
+                        </p>
+                      )}
+                    </div>
+                    <StatusBadge status={post.status} txt={txt} />
+                  </div>
+                  <dl>
+                    <dt>{txt.colSlug}</dt>
+                    <dd className="admin-blog-slug">{post.slug}</dd>
+                    <dt>{txt.colPublishedAt}</dt>
+                    <dd>{date(post.published_at)}</dd>
+                    <dt>{txt.colUpdatedAt}</dt>
+                    <dd>{date(post.updated_at)}</dd>
+                  </dl>
+                  <PostActions post={post} busy={busyId === post.id} {...actionProps} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Panel>
+
+      <Dialog open={Boolean(toDelete)} onClose={() => setToDelete(null)} title={txt.deleteTitle} closeLabel={txt.close}>
+        {toDelete && (
+          <div className="grid gap-4">
+            <p className="ui-dialog-text">
+              {txt.deleteText(postTitle(toDelete))} <strong>{txt.deleteWarning}</strong>
+            </p>
+            <div className="flex flex-wrap justify-end gap-3">
+              <Button variant="secondary" onClick={() => setToDelete(null)}>
+                {txt.cancel}
+              </Button>
+              <Button variant="custom" className="ui-button admin-blog-button--danger" onClick={confirmDelete}>
+                {txt.deleteConfirm}
               </Button>
             </div>
-
-            <div className="mt-4 space-y-3 max-h-[560px] overflow-y-auto pr-1">
-              {loading && <p className="text-sm text-slate-400">{uiText(txt.listLoading)}</p>}
-              {!loading && posts.length === 0 && <p className="text-sm text-slate-400">{uiText(txt.listEmpty)}</p>}
-              {posts.map((post) => (
-                <article key={post.id} className="rounded-xl border border-slate-700/80 bg-slate-900/35 p-4">
-                  <p className="text-sm font-semibold text-white line-clamp-2">
-                    {isEn ? post.title_en || post.title_pt || post.slug : post.title_pt || post.title_en || post.slug}
-                  </p>
-                  <p className="text-xs text-slate-400 mt-1">{post.slug}</p>
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                        post.status === "published"
-                          ? "bg-emerald-500/15 text-emerald-300 border border-emerald-400/30"
-                          : "bg-amber-500/15 text-amber-300 border border-amber-400/30"
-                      }`}
-                    >
-                      {uiText(post.status === "published" ? txt.statusPublished : txt.statusDraft)}
-                    </span>
-
-                    <div className="flex gap-2">
-                      <Button variant="secondary"
-                        type="button"
-                        onClick={() => editPost(post)}
-                        className="border border-slate-600 text-slate-200 hover:border-cyan-400"
-                      >
-                        {uiText(txt.edit)}
-                      </Button>
-                      <Button variant="custom"
-                        type="button"
-                        onClick={() => removePost(post.id)}
-                        className="rounded-lg border border-rose-500/40 px-2.5 py-1.5 text-xs text-rose-200 hover:bg-rose-500/10"
-                      >
-                        {uiText(txt.delete)}
-                      </Button>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </Panel>
-
-          <Panel as="form" layout="plain" onSubmit={savePost} className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formTitlePt)}</span>
-                <Input
-                  type="text"
-                  value={form.title_pt}
-                  onChange={(event) => setForm((prev) => ({ ...prev, title_pt: event.target.value }))}
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                />
-              </label>
-
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formTitleEn)}</span>
-                <Input
-                  type="text"
-                  value={form.title_en}
-                  onChange={(event) => setForm((prev) => ({ ...prev, title_en: event.target.value }))}
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                />
-              </label>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formSlug)}</span>
-                <Input
-                  type="text"
-                  value={form.slug}
-                  onChange={(event) => setForm((prev) => ({ ...prev, slug: event.target.value }))}
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                />
-              </label>
-
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formCover)}</span>
-                <Input
-                  type="url"
-                  value={form.cover_image_url}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, cover_image_url: event.target.value }))
-                  }
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                />
-              </label>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formExcerptPt)}</span>
-                <Textarea
-                  rows="3"
-                  value={form.excerpt_pt}
-                  onChange={(event) => setForm((prev) => ({ ...prev, excerpt_pt: event.target.value }))}
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                />
-              </label>
-
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formExcerptEn)}</span>
-                <Textarea
-                  rows="3"
-                  value={form.excerpt_en}
-                  onChange={(event) => setForm((prev) => ({ ...prev, excerpt_en: event.target.value }))}
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                />
-              </label>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formContentPt)}</span>
-                <Textarea
-                  rows="10"
-                  value={form.content_pt}
-                  onChange={(event) => setForm((prev) => ({ ...prev, content_pt: event.target.value }))}
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                />
-              </label>
-
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formContentEn)}</span>
-                <Textarea
-                  rows="10"
-                  value={form.content_en}
-                  onChange={(event) => setForm((prev) => ({ ...prev, content_en: event.target.value }))}
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                />
-              </label>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formStatus)}</span>
-                <Select
-                  value={form.status}
-                  onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                >
-                  <option value="draft">{uiText(txt.statusDraft)}</option>
-                  <option value="published">{uiText(txt.statusPublished)}</option>
-                </Select>
-              </label>
-
-              <label className="block">
-                <span className="block text-sm text-slate-300 mb-2">{uiText(txt.formPublishedAt)}</span>
-                <Input
-                  type="datetime-local"
-                  value={form.published_at}
-                  onChange={(event) => setForm((prev) => ({ ...prev, published_at: event.target.value }))}
-                  className="w-full border text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                />
-              </label>
-            </div>
-
-            <Button variant="primary"
-              type="submit"
-              disabled={saving}
-              className="text-slate-950 transition disabled:opacity-60 disabled:hover:bg-cyan-500"
-            >
-              {uiText(saving ? txt.saving : txt.save)}
-            </Button>
-          </Panel>
-        </div>
-      </Panel>
+          </div>
+        )}
+      </Dialog>
     </PageTemplate>
   );
 }

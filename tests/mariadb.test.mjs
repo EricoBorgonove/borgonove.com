@@ -39,9 +39,23 @@ describe("MariaDB: migração, importação do dump da HostGator e API", { skip:
     await pool?.end();
   });
 
-  test("db:migrate cria as tabelas e pode rodar de novo", async () => {
-    assert.equal(await migrate(pool), 3);
-    assert.equal(await migrate(pool), 3);
+  test("db:migrate atualiza um banco antigo (sem archived) e pode rodar de novo", async () => {
+    // Table as the first schema.sql created it, before "archived".
+    await pool.query(`CREATE TABLE blog_posts (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT, slug VARCHAR(180) NOT NULL,
+      title_pt VARCHAR(255) NOT NULL, title_en VARCHAR(255) NOT NULL,
+      excerpt_pt TEXT NULL, excerpt_en TEXT NULL, content_pt LONGTEXT NOT NULL, content_en LONGTEXT NOT NULL,
+      cover_image_url VARCHAR(600) NULL, status ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
+      published_at DATETIME NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (id), UNIQUE KEY uq_blog_posts_slug (slug), KEY idx_blog_posts_status_pub (status, published_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+    assert.deepEqual(await migrate(pool), { statements: 3, applied: ["blog_posts.status aceita archived"] });
+    assert.deepEqual(await migrate(pool), { statements: 3, applied: [] });
+    const [[column]] = await pool.query("SHOW COLUMNS FROM blog_posts LIKE 'status'");
+    assert.equal(column.Type, "enum('draft','published','archived')");
     const [tables] = await pool.query("SHOW TABLES");
     assert.deepEqual(tables.map((row) => Object.values(row)[0]).sort(), ["admin_sessions", "admin_users", "blog_posts"]);
   });
@@ -63,7 +77,7 @@ describe("MariaDB: migração, importação do dump da HostGator e API", { skip:
     );
     assert.deepEqual({ users: Number(counts.users), posts: Number(counts.posts) }, { users: 2, posts: 3 });
     // Migrating after the import changes nothing.
-    await migrate(pool);
+    assert.deepEqual((await migrate(pool)).applied, []);
     const [[again]] = await pool.query("SELECT COUNT(*) AS posts FROM blog_posts");
     assert.equal(Number(again.posts), 3);
   });
@@ -107,7 +121,8 @@ describe("MariaDB: migração, importação do dump da HostGator e API", { skip:
       method: "POST",
       url: "/api/admin/blog/posts.php",
       headers: admin,
-      payload: { title_pt: "Outro post", slug: "Arquitetura em Camadas", content_pt: "Novo", status: "published" },
+      // No slug typed: it comes from the title and gets "-2" because it is taken.
+      payload: { title_pt: "Arquitetura em camadas", content_pt: "Novo", status: "published" },
     });
     assert.equal(created.statusCode, 201);
     const { id } = created.json();
@@ -124,6 +139,32 @@ describe("MariaDB: migração, importação do dump da HostGator e API", { skip:
     });
     assert.equal(updated.statusCode, 200);
     assert.equal((await app.inject("/api/blog/posts.php?slug=arquitetura-em-camadas-2")).statusCode, 404);
+
+    // Filters and search run in SQL; "%" and "_" are literal.
+    const adminSlugs = async (query) =>
+      (await app.inject({ url: `/api/admin/blog/posts.php${query}`, headers: admin })).json().posts.map((post) => post.slug);
+    assert.deepEqual(await adminSlugs("?status=draft"), ["arquitetura-em-camadas-2", "rascunho-ideias"]);
+    assert.deepEqual(await adminSlugs("?q=CAMADAS"), ["arquitetura-em-camadas-2", "arquitetura-em-camadas"]);
+    assert.deepEqual(await adminSlugs("?q=%25"), []);
+    assert.deepEqual(await adminSlugs("?q=_"), []);
+
+    const archive = await app.inject({
+      method: "POST",
+      url: "/api/admin/blog/status.php",
+      headers: admin,
+      payload: { id: 2, action: "archive" },
+    });
+    assert.equal(archive.json().post.status, "archived");
+    assert.equal((await app.inject("/api/blog/posts.php?slug=arquitetura-em-camadas")).statusCode, 404);
+    assert.doesNotMatch((await app.inject("/sitemap-blog.xml")).body, /arquitetura-em-camadas</);
+    assert.deepEqual(await adminSlugs("?status=archived"), ["arquitetura-em-camadas"]);
+    const republish = await app.inject({
+      method: "POST",
+      url: "/api/admin/blog/status.php",
+      headers: admin,
+      payload: { id: 2, action: "publish" },
+    });
+    assert.equal(republish.json().post.published_at, "2026-05-02 09:30:00");
 
     const removed = await app.inject({ method: "DELETE", url: `/api/admin/blog/posts.php?id=${id}`, headers: admin });
     assert.deepEqual(removed.json(), { ok: true, deleted: true });
